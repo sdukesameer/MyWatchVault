@@ -72,6 +72,7 @@ export const api = {
   titles: () => request<Title[]>('/api/titles'),
   addTitle: (candidate: Partial<Candidate> & { title: string; kind: Kind }, status: Status, rating?: number) =>
     request<Title>('/api/titles', { method: 'POST', json: { candidate, status, rating } }),
+  rematch: (id: string, candidate: Candidate) => request<Title>(`/api/titles/${encodeURIComponent(id)}/rematch`, { method: 'POST', json: { candidate } }),
   patchTitle: (id: string, patch: TitlePatch) => request<Title>(`/api/titles/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch }),
   deleteTitle: (id: string) => request<{ deleted: number }>(`/api/titles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   bulk: (ids: string[], action: 'status' | 'delete' | 'addTag' | 'removeTag', value?: string) =>
