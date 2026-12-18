@@ -11,7 +11,7 @@
 import type { Config } from '@netlify/functions'
 import type { Candidate, Kind } from '../../shared/types.ts'
 import { posInt, toKind, toYear } from '../../shared/normalize.ts'
-import { requireEditor, requireReader } from '../lib/auth.ts'
+import { isEditor, requireEditor, requireReader } from '../lib/auth.ts'
 import { details, identify, search, similar, trending, type Ref } from '../lib/catalog.ts'
 import { HttpError, clientIp, handler, json, mapLimit, methodNotAllowed, pathAfter, readJson } from '../lib/http.ts'
 import { enforce } from '../lib/rateLimit.ts'
@@ -35,11 +35,18 @@ const cacheable = (body: unknown, seconds: number) =>
 export default handler(async (req) => {
   const action = pathAfter(req, '/api/catalog')
   const url = new URL(req.url)
-  await enforce({ bucket: 'catalog', key: clientIp(req), limit: 600, windowSeconds: 10 * 60 })
+  // Check who is asking before counting the request, so refused requests never
+  // write a rate-limit row. Anonymous readers get a lower ceiling, which keeps the
+  // shared TMDB quota for the owner's sync.
+  const limited = async () => {
+    const editor = await isEditor(req)
+    await enforce({ bucket: editor ? 'catalog' : 'catalog-public', key: clientIp(req), limit: editor ? 600 : 120, windowSeconds: 10 * 60 })
+  }
 
   if (action === 'identify') {
     if (req.method !== 'POST') return methodNotAllowed(['POST'])
     await requireEditor(req)
+    await limited()
     const body = await readJson<{ items?: unknown }>(req)
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 30).map((r) => {
       const o = (r ?? {}) as Record<string, unknown>
@@ -55,6 +62,7 @@ export default handler(async (req) => {
 
   if (action === 'search') {
     await requireEditor(req)
+    await limited()
     const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120)
     if (q.length < 2) return json([])
     try {
@@ -65,16 +73,19 @@ export default handler(async (req) => {
   }
   if (action === 'details') {
     await requireReader(req)
+    await limited()
     const d = await details(refFrom(url))
     if (!d) throw new HttpError(404, 'not_found')
     return cacheable(d, 900)
   }
   if (action === 'similar') {
     await requireReader(req)
+    await limited()
     return cacheable(await similar(refFrom(url)), 3600)
   }
   if (action === 'trending') {
     await requireReader(req)
+    await limited()
     return cacheable(await trending(), 3600)
   }
   throw new HttpError(404, 'not_found')

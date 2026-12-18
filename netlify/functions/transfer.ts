@@ -7,7 +7,7 @@ import type { Title } from '../../shared/types.ts'
 import { titleKey } from '../../shared/progress.ts'
 import { titlesFromBackup } from '../../shared/normalize.ts'
 import { requireEditor, requireReader } from '../lib/auth.ts'
-import { deleteAllTitles, listTitles, upsertTitles } from '../lib/db.ts'
+import { listTitles, replaceAllTitles, upsertTitles } from '../lib/db.ts'
 import { HttpError, handler, json, methodNotAllowed, readJson } from '../lib/http.ts'
 
 const keyOf = (t: Title) => `${t.kind}|${titleKey(t.title)}`
@@ -37,8 +37,7 @@ export default handler(async (req) => {
   if (incoming.length > 10_000) throw new HttpError(413, 'too_large', 'At most 10,000 titles.')
 
   if (body.mode === 'replace') {
-    await deleteAllTitles()
-    await upsertTitles(incoming)
+    await replaceAllTitles(incoming)
     return json({ added: incoming.length, skipped: 0 })
   }
 
