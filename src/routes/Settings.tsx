@@ -371,7 +371,8 @@ export default function Settings() {
         <BackupImport />
       </Section>
 
-      <Section icon={<Download className="size-4" />} title="Export" desc="Your data, any time.">
+      <Section icon={<Download className="size-4" />} title="Export" desc={editor ? 'Your data, any time.' : 'Unlock editing to download your data.'}>
+        {editor && (
         <div className="flex flex-wrap gap-3">
           <a className="btn-ghost" href={api.exportUrl} download>
             <FileJson className="size-4" /> JSON backup
@@ -380,6 +381,7 @@ export default function Settings() {
             <FileSpreadsheet className="size-4" /> CSV spreadsheet
           </button>
         </div>
+        )}
       </Section>
 
       <p className="pb-6 text-center text-xs text-ink-3">

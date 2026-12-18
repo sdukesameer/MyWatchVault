@@ -6,7 +6,7 @@ import type { Config } from '@netlify/functions'
 import type { Title } from '../../shared/types.ts'
 import { titleKey } from '../../shared/progress.ts'
 import { titlesFromBackup } from '../../shared/normalize.ts'
-import { requireEditor, requireReader } from '../lib/auth.ts'
+import { requireEditor } from '../lib/auth.ts'
 import { listTitles, replaceAllTitles, upsertTitles } from '../lib/db.ts'
 import { HttpError, handler, json, methodNotAllowed, readJson } from '../lib/http.ts'
 
@@ -16,7 +16,8 @@ export default handler(async (req) => {
   const { pathname } = new URL(req.url)
   if (pathname === '/api/export') {
     if (req.method !== 'GET') return methodNotAllowed(['GET'])
-    await requireReader(req)
+    // The full backup (notes included) is for the owner only.
+    await requireEditor(req)
     const titles = await listTitles()
     return json(
       { app: 'watchvault', version: 2, exportedAt: new Date().toISOString(), titles },

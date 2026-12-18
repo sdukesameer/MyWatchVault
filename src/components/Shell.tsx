@@ -88,6 +88,8 @@ function LockButton() {
           onClick={async () => {
             close()
             qc.setQueryData(keys.session, await api.logout())
+            // Re-fetch as a visitor, so private notes leave this device's cache.
+            void qc.invalidateQueries({ queryKey: keys.titles })
             toast('Locked — this device is read-only now')
           }}
         >

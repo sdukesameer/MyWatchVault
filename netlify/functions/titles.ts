@@ -12,7 +12,7 @@ import type { Status, Title, TitlePatch } from '../../shared/types.ts'
 import { STATUSES } from '../../shared/types.ts'
 import { applyStatus, titleKey } from '../../shared/progress.ts'
 import { toTags, toTitle } from '../../shared/normalize.ts'
-import { requireEditor, requireReader } from '../lib/auth.ts'
+import { isEditor, requireEditor, requireReader } from '../lib/auth.ts'
 import { deleteTitles, getTitle, getTitles, listTitles, upsertTitles } from '../lib/db.ts'
 import { HttpError, fail, handler, json, methodNotAllowed, notFound, pathAfter, readJson } from '../lib/http.ts'
 import { refreshTitle } from '../lib/refresh.ts'
@@ -95,12 +95,16 @@ async function bulk(req: Request): Promise<Response> {
   return json({ titles: updated })
 }
 
+/** Notes are personal: visitors get everything else. */
+const forViewer = (t: Title): Title => (t.notes ? { ...t, notes: '' } : t)
+
 export default handler(async (req) => {
   const rest = pathAfter(req, '/api/titles')
   if (!rest) {
     if (req.method === 'GET') {
       await requireReader(req)
-      return json(await listTitles())
+      const all = await listTitles()
+      return json((await isEditor(req)) ? all : all.map(forViewer))
     }
     if (req.method === 'POST') return create(req)
     return methodNotAllowed(['GET', 'POST'])
@@ -113,7 +117,8 @@ export default handler(async (req) => {
   if (req.method === 'GET') {
     await requireReader(req)
     const t = await getTitle(rest)
-    return t ? json(t) : notFound()
+    if (!t) return notFound()
+    return json((await isEditor(req)) ? t : forViewer(t))
   }
   if (req.method === 'PATCH') return patch(req, rest)
   if (req.method === 'DELETE') {

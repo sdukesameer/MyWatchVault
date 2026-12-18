@@ -8,10 +8,10 @@ const BASE_HEADERS: Record<string, string> = {
 }
 
 export function json(body: unknown, init: ResponseInit = {}): Response {
-  return new Response(JSON.stringify(body), {
-    ...init,
-    headers: { ...BASE_HEADERS, ...(init.headers as Record<string, string> | undefined) },
-  })
+  // A Headers object, so several Set-Cookie values survive the merge.
+  const headers = new Headers(init.headers)
+  for (const [k, v] of Object.entries(BASE_HEADERS)) if (!headers.has(k)) headers.set(k, v)
+  return new Response(JSON.stringify(body), { ...init, headers })
 }
 
 export function fail(status: number, error: string, detail?: string, headers?: Record<string, string>): Response {

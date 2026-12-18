@@ -1,6 +1,6 @@
 import type { Config } from '@netlify/functions'
 import type { Session } from '../../shared/types.ts'
-import { canLogin, clearCookie, isEditor, passcodeMatches, sessionCookie } from '../lib/auth.ts'
+import { canLogin, clearCookie, deviceCookie, isEditor, isKnownDevice, passcodeMatches, sessionCookie } from '../lib/auth.ts'
 import { clientIp, fail, handler, json, methodNotAllowed, readJson } from '../lib/http.ts'
 import { rateLimit, resetRateLimit } from '../lib/rateLimit.ts'
 import { env } from '../lib/env.ts'
@@ -11,7 +11,10 @@ async function login(req: Request): Promise<Response> {
   // Five tries, then 15 min, doubling on each further miss (cap 24h)…
   const mine = await rateLimit({ bucket: 'login', key: ip, limit: 5, windowSeconds: 15 * 60, backoffSeconds: 15 * 60 })
   // …and a ceiling across every address, against guesses spread over many IPs.
-  const everyone = mine.allowed ? await rateLimit({ bucket: 'login', key: '*', limit: 40, windowSeconds: 60 * 60 }) : mine
+  // A device that has logged in before skips it, so filling that ceiling with
+  // wrong guesses can't lock the owner out.
+  const known = mine.allowed && (await isKnownDevice(req))
+  const everyone = mine.allowed && !known ? await rateLimit({ bucket: 'login', key: '*', limit: 40, windowSeconds: 60 * 60 }) : mine
   if (!mine.allowed || !everyone.allowed) {
     const retryAfter = Math.max(mine.retryAfter, everyone.retryAfter)
     return fail(429, 'too_many_attempts', `Too many attempts — try again in ${Math.ceil(retryAfter / 60)} min.`, {
@@ -21,7 +24,10 @@ async function login(req: Request): Promise<Response> {
   const body = await readJson<{ passcode?: unknown }>(req, 10_000)
   if (!passcodeMatches(body.passcode)) return fail(401, 'invalid_passcode', 'That passcode is not right.')
   await resetRateLimit('login', ip)
-  return json({ editor: true, canLogin: true } satisfies Session, { headers: { 'Set-Cookie': await sessionCookie(req) } })
+  const headers = new Headers()
+  headers.append('Set-Cookie', await sessionCookie(req))
+  headers.append('Set-Cookie', await deviceCookie(req))
+  return json({ editor: true, canLogin: true } satisfies Session, { headers })
 }
 
 export default handler(async (req) => {
