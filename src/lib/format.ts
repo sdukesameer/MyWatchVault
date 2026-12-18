@@ -28,9 +28,21 @@ export const STATUS_TONE: Record<Status, { text: string; bg: string; dot: string
  * Asks TMDB's CDN for the size actually displayed instead of always w500 —
  * a 160px card needs a fraction of the bytes. Other hosts are returned as is.
  */
+/** True only when the URL's host really is TMDB's image CDN. */
+export function isTmdbImage(url: string | null | undefined): boolean {
+  if (!url) return false
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && u.hostname === 'image.tmdb.org'
+  } catch {
+    return false
+  }
+}
+
 export function sized(url: string | null | undefined, width: 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original'): string | null {
   if (!url) return null
-  return url.replace(/(image\.tmdb\.org\/t\/p\/)[a-z0-9]+\//, `$1${width}/`)
+  if (!isTmdbImage(url)) return url
+  return url.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[a-z0-9]+\//, `$1${width}/`)
 }
 
 /** Deterministic gradient for a title with no artwork, so placeholders differ. */

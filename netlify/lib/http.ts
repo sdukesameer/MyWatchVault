@@ -52,7 +52,7 @@ function sameOrigin(req: Request): boolean {
 
 /**
  * Wraps a handler: origin check, HttpError → JSON, and anything unexpected
- * becomes a logged 500 whose message is only echoed in local dev.
+ * becomes a logged 500; the error itself never reaches the client.
  */
 export function handler(fn: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
   return async (req) => {
@@ -62,7 +62,7 @@ export function handler(fn: (req: Request) => Promise<Response>): (req: Request)
     } catch (err) {
       if (err instanceof HttpError) return fail(err.status, err.code, err.detail)
       console.error('[watchvault] unhandled error', err)
-      return fail(500, 'internal_error', env.isDev ? (err instanceof Error ? err.message : String(err)) : undefined)
+      return fail(500, 'internal_error', 'Something went wrong on the server. Details are in the function log.')
     }
   }
 }

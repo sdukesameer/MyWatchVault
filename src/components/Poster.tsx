@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Clapperboard, Film, Sparkles, Tv } from 'lucide-react'
 import type { Kind } from '@shared/types'
-import { hueOf, sized } from '@/lib/format'
+import { hueOf, isTmdbImage, sized } from '@/lib/format'
 import { cn } from '@/lib/cn'
 
 const KIND_ICON: Record<Kind, typeof Tv> = {
@@ -53,7 +53,7 @@ export function Poster({
   const hue = hueOf(title)
   const Icon = KIND_ICON[kind] ?? Film
   const double = size === 'w185' ? 'w342' : size === 'w342' ? 'w500' : 'w780'
-  const isTmdb = Boolean(src?.includes('image.tmdb.org'))
+  const isTmdb = isTmdbImage(src)
 
   return (
     <div className={cn('relative aspect-[2/3] overflow-hidden bg-surface-2', rounded, className)}>

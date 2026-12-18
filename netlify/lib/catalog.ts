@@ -80,13 +80,19 @@ const year = (d?: string | null) => {
   const y = Number(String(d ?? '').slice(0, 4))
   return y > 1880 ? y : null
 }
+/** Strips markup down to plain text. Tags are removed until none remain, and `&amp;` is decoded last so it can't form a new entity. */
 const clip = (s: unknown, n = 600) => {
-  const text = String(s ?? '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
+  let text = String(s ?? '').replace(/<br\s*\/?>/gi, '\n')
+  for (let prev = ''; prev !== text; ) {
+    prev = text
+    text = text.replace(/<[^<>]*>/g, '')
+  }
+  text = text
+    .replace(/[<>]/g, '')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;/g, "'")
+    .replace(/&lt;|&gt;/g, '')
+    .replace(/&amp;/g, '&')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
   return text.length > n ? text.slice(0, n).replace(/\s+\S*$/, '') + '…' : text
