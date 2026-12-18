@@ -6,7 +6,7 @@ import * as ui from './ui.js';
 import { runSync, renderSyncScreen } from './sync.js';
 import { fetchRecommendations, renderRecommendations, enhanceRecommendation, updateRecommendationCard, applyRecoFilters, recoGenres } from './recommendations.js';
 import { callAI, extractJSON, getLastProvider, callTMDB, jikanFetch, fetchJSONRetry, resolveAnimeEpisodeCount, fetchSimilarTitles, findPosterFallback, kitsuAnime, resolveAnime, anilistBatch, mapWithLimit, setCachedPoster, clearNegativePosterCache } from './api.js';
-import { escapeHTML, showToast, handleError, showLoading, hideLoading, setupModalAccessibility, debounce } from './utils.js';
+import { escapeHTML, stripTags, showToast, handleError, showLoading, hideLoading, setupModalAccessibility, debounce } from './utils.js';
 import { setupSearch } from './search.js';
 import { getStats, getDashboardItems, getAiringSchedule } from './dashboard.js';
 import * as cloud from './cloud.js';
@@ -604,7 +604,7 @@ async function identifyTitle(title) {
                 category: 'series',
                 year: show.premiered ? new Date(show.premiered).getFullYear() : null,
                 genre: (show.genres || []).join(', '),
-                description: (show.summary || '').replace(/<[^>]*>?/gm, '').slice(0, 300),
+                description: stripTags(show.summary).slice(0, 300),
                 poster: show.image?.original || show.image?.medium || null,
                 globalRating: show.rating?.average ? `${show.rating.average} ★` : null,
                 tvmazeId: show.id

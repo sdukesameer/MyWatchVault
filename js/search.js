@@ -1,5 +1,5 @@
 // js/search.js
-import { escapeHTML, debounce } from './utils.js';
+import { escapeHTML, stripTags, debounce } from './utils.js';
 import { callTMDB, jikanFetch, fetchJSONRetry } from './api.js';
 
 let activeSearchController = null;
@@ -60,7 +60,7 @@ export function setupSearch(searchInput, dropdown, state, getCachedSearch, setCa
                             year: s.premiered ? new Date(s.premiered).getFullYear() : null,
                             category: 'series',
                             genre: s.genres?.join(', ') || 'Series',
-                            description: (s.summary || '').replace(/<[^>]*>?/gm, '').slice(0, 150) + '...',
+                            description: stripTags(s.summary).slice(0, 150) + '...',
                             poster: s.image?.original || s.image?.medium,
                             tvmazeId: s.id,
                             globalRating: s.rating?.average ? `${s.rating.average} ★` : null

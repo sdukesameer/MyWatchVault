@@ -8,6 +8,14 @@ export function escapeHTML(str) {
     }[tag] || tag));
 }
 
+// Plain text from an HTML snippet (TVMaze and AniList summaries). DOMParser builds an
+// inert document — no scripts run, no images load — and textContent also decodes entities,
+// which the old regex strip left as "&amp;".
+export function stripTags(html) {
+    if (!html) return '';
+    return new DOMParser().parseFromString(String(html), 'text/html').body.textContent || '';
+}
+
 // Broken images fall back through data attributes rather than inline onerror="" handlers,
 // so the Content-Security-Policy can forbid inline script entirely.
 //   data-fallback="hide"     hide the image

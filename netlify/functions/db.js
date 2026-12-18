@@ -79,20 +79,29 @@ async function ensureTable() {
     }]);
 }
 
-const sha256 = value => crypto.createHash('sha256').update(String(value)).digest();
+// scrypt, not a fast hash: the session signing key is derived from the passcode, so anyone
+// holding one token could otherwise test passcode guesses offline at billions per second.
+// Each guess now costs tens of milliseconds of memory-hard work.
+const deriveKey = value => crypto.scryptSync(String(value), 'watchvault-passcode-v1', 32);
 
-// Hash both sides first so the comparison is constant-time and doesn't leak the length.
+let derived = { from: null, key: null };
+function passcodeKey() {
+    const passcode = process.env.ADMIN_PASSCODE || '';
+    if (derived.from !== passcode) derived = { from: passcode, key: deriveKey(passcode) };
+    return derived.key;
+}
+
+// Derive both sides first so the comparison is constant-time and doesn't leak the length.
 function passcodeMatches(supplied) {
-    const expected = process.env.ADMIN_PASSCODE || '';
-    if (!expected || typeof supplied !== 'string' || !supplied) return false;
-    return crypto.timingSafeEqual(sha256(supplied), sha256(expected));
+    if (!process.env.ADMIN_PASSCODE || typeof supplied !== 'string' || !supplied) return false;
+    return crypto.timingSafeEqual(deriveKey(supplied), passcodeKey());
 }
 
 // Editor sessions are stateless signed tokens ("<expiry>.<hmac>"), so the browser keeps
 // a token that expires instead of the passcode itself. The signing key is derived from
 // the passcode: changing ADMIN_PASSCODE signs everyone out.
 function sessionKey() {
-    return crypto.createHash('sha256').update('watchvault-session|' + (process.env.ADMIN_PASSCODE || '')).digest();
+    return crypto.createHmac('sha256', passcodeKey()).update('watchvault-session').digest();
 }
 
 function signSession(expiresAt) {

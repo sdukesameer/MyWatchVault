@@ -1,6 +1,8 @@
 // js/api.js
 // AI provider abstraction with fallback chain for WatchVault
 
+import { stripTags } from './utils.js';
+
 const AI_PROVIDERS = [
     { name: 'Gemini 2.5 Flash', model: 'gemini-2.5-flash', type: 'gemini' },
     { name: 'Gemini 2.5 Flash Lite', model: 'gemini-2.5-flash-lite', type: 'gemini' },
@@ -246,7 +248,7 @@ function mapAniListMedia(m) {
         runtime: parseInt(m.duration) || 0,
         year: m.startDate?.year || null,
         genre: (m.genres || []).join(', '),
-        description: String(m.description || '').replace(/<[^>]*>/g, '').slice(0, 300),
+        description: stripTags(m.description).slice(0, 300),
         poster: m.coverImage?.extraLarge || m.coverImage?.large || null,
         // AniList scores out of 100; keep the shared 10-point display format.
         globalRating: isFinite(score) && score > 0 ? `${(score / 10).toFixed(1)} ★` : null,
