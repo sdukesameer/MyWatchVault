@@ -65,6 +65,15 @@ function useSetTitles() {
   }
 }
 
+/** Re-links a title to another catalogue entry; your progress, rating and notes stay. */
+export function useRematch() {
+  const setTitles = useSetTitles()
+  return useMutation({
+    mutationFn: ({ id, candidate }: { id: string; candidate: Candidate }) => api.rematch(id, candidate),
+    onSuccess: (t) => setTitles((ts) => ts.map((x) => (x.id === t.id ? t : x))),
+  })
+}
+
 /** Optimistic edit: the UI changes immediately and rolls back if the server refuses. */
 export function useUpdateTitle() {
   const qc = useQueryClient()

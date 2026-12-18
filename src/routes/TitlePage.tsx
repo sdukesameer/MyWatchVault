@@ -2,18 +2,18 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowLeft, CalendarClock, Check, ChevronDown, Clock, ExternalLink, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Star, Trash2, X,
+  ArrowLeft, CalendarClock, Check, ChevronDown, Clock, ExternalLink, Link2, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Search, Star, Trash2, X,
 } from 'lucide-react'
 import type { Candidate, Season, Title } from '@shared/types'
 import { airedIn, episodeLabel, isEpisodic, markAllWatched, nextUp, progress, setWatched, totalCount, watchedCount } from '@shared/progress'
 import { Backdrop, Poster } from '@/components/Poster'
 import { CandidateCard } from '@/components/Cards'
-import { MenuItem, Popover, ProgressBar, Rail, StatusMenu, Stars } from '@/components/ui'
+import { MenuItem, Popover, ProgressBar, Rail, Sheet, StatusMenu, Stars } from '@/components/ui'
 import { useToast } from '@/components/Toast'
 import { useTitleActions } from '@/lib/actions'
-import { api } from '@/lib/api'
+import { ApiError, api } from '@/lib/api'
 import { KIND_LABEL, STATUS_LABEL, STATUS_TONE, countdown, plural, relativeDay, timeOf } from '@/lib/format'
-import { useDeleteTitle, useEditor, useTitle } from '@/lib/queries'
+import { useDeleteTitle, useEditor, useRematch, useTitle } from '@/lib/queries'
 import { minutesWatched } from '@/lib/select'
 import { useSync } from '@/lib/sync'
 import { cn } from '@/lib/cn'
@@ -234,6 +234,71 @@ function Notes({ t }: { t: Title }) {
   )
 }
 
+/** Search the catalogue and re-link this title to the right show. */
+function FixMatch({ t, open, onClose }: { t: Title; open: boolean; onClose: () => void }) {
+  const [q, setQ] = useState(t.title)
+  const [term, setTerm] = useState(t.title)
+  const rematch = useRematch()
+  const toast = useToast()
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(q.trim()), 350)
+    return () => clearTimeout(id)
+  }, [q])
+  const results = useQuery({
+    queryKey: ['catalog-search', term],
+    queryFn: ({ signal }) => api.search(term, signal),
+    enabled: open && term.length >= 2,
+    staleTime: 10 * 60_000,
+  })
+
+  async function pick(c: Candidate) {
+    try {
+      const next = await rematch.mutateAsync({ id: t.id, candidate: c })
+      toast(`Linked to “${next.title}” — your progress is kept`, { tone: 'success' })
+      onClose()
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Could not change the match', { tone: 'error' })
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Fix match">
+      <div className="space-y-3 p-5">
+        <p className="text-sm text-ink-3">Pick the right show. Its name, artwork and episode list replace the current ones; your status, rating, notes, tags and watched episodes stay.</p>
+        <label className="relative block">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+          <input className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the catalogue…" aria-label="Search the catalogue" />
+        </label>
+      </div>
+      <div className="min-h-40 flex-1 overflow-y-auto border-t border-line">
+        {results.isFetching && !results.data && (
+          <div className="flex justify-center p-8 text-ink-3"><Loader2 className="size-5 animate-spin" /></div>
+        )}
+        {results.data?.length === 0 && <p className="p-8 text-center text-sm text-ink-3">Nothing found. Try fewer words.</p>}
+        {results.isError && <p className="p-8 text-center text-sm text-ink-3">The catalogue didn't answer — try again in a moment.</p>}
+        <ul className="divide-y divide-line">
+          {results.data?.map((c) => (
+            <li key={`${c.source}-${c.tmdbId ?? c.anilistId ?? c.tvmazeId}`}>
+              <button
+                className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition hover:bg-surface disabled:opacity-50"
+                disabled={rematch.isPending}
+                onClick={() => void pick(c)}
+              >
+                <Poster src={c.poster} title={c.title} kind={c.kind} size="w185" className="w-11 shrink-0" rounded="rounded-md" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{c.title}</span>
+                  <span className="block truncate text-xs text-ink-3">{[c.year, KIND_LABEL[c.kind], c.source === 'tmdb' ? 'TMDB' : c.source === 'anilist' ? 'AniList' : 'TVmaze'].filter(Boolean).join(' · ')}</span>
+                </span>
+                {rematch.isPending && rematch.variables?.candidate === c ? <Loader2 className="size-4 animate-spin text-ink-3" /> : <Link2 className="size-4 text-ink-3" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Sheet>
+  )
+}
+
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-2.5 text-sm">
@@ -252,6 +317,8 @@ export default function TitlePage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [refreshing, setRefreshing] = useState(false)
+  const [fixing, setFixing] = useState(false)
+  const editor = useEditor()
 
   const minutes = useMemo(() => (t ? minutesWatched(t) : 0), [t])
 
@@ -320,6 +387,9 @@ export default function TitlePage() {
                 >
                   <span className="flex items-center gap-2"><RefreshCw className="size-4" /> Refresh info &amp; artwork</span>
                 </MenuItem>
+                <MenuItem onClick={() => (close(), requestEdit() && setFixing(true))}>
+                  <span className="flex items-center gap-2"><Link2 className="size-4" /> Fix match</span>
+                </MenuItem>
                 {t.status === 'completed' && (
                   <MenuItem onClick={() => (close(), patch(t, { rewatchCount: t.rewatchCount + 1 }) && toast('Rewatch logged', { tone: 'success' }))}>
                     <span className="flex items-center gap-2"><RotateCcw className="size-4" /> Log a rewatch</span>
@@ -368,6 +438,15 @@ export default function TitlePage() {
           <Notes t={t} />
         </div>
         <aside className="space-y-6">
+          {editor && !t.tmdbId && !t.anilistId && !t.tvmazeId && (
+            <div className="card space-y-2 p-4 text-sm">
+              <div className="font-semibold">Not matched to the catalogue</div>
+              <p className="text-ink-3">That's why there's no artwork or episode list. Find the right show to fill them in.</p>
+              <button className="btn-ghost btn-sm" onClick={() => setFixing(true)}>
+                <Link2 className="size-4" /> Fix match
+              </button>
+            </div>
+          )}
           {ne && (
             <div className="card overflow-hidden">
               <div className="bg-brand px-4 py-3 text-white">
@@ -414,6 +493,7 @@ export default function TitlePage() {
         </aside>
       </div>
       <SimilarRail c={t} />
+      {fixing && <FixMatch t={t} open onClose={() => setFixing(false)} />}
     </div>
   )
 }

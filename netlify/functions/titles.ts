@@ -67,6 +67,61 @@ async function patch(req: Request, id: string): Promise<Response> {
   return json(next)
 }
 
+/**
+ * Re-links a title to a different catalogue entry: the pick supplies the
+ * name, ids and artwork; status, rating, notes, tags and watched episodes stay.
+ */
+async function rematch(req: Request, id: string): Promise<Response> {
+  await requireEditor(req)
+  const current = await getTitle(id)
+  if (!current) return notFound()
+  const body = await readJson<{ candidate?: unknown }>(req)
+  const now = new Date().toISOString()
+  const pick = toTitle({ ...(body.candidate as object), id: undefined, addedAt: now, updatedAt: now, syncedAt: null }, now)
+  if (!pick || !(pick.tmdbId || pick.anilistId || pick.tvmazeId)) throw new HttpError(400, 'invalid_candidate', 'Pick a result from the catalogue.')
+
+  const clash = (await listTitles()).find((t) => t.id !== id && sameTitle(t, pick))
+  if (clash) return json({ error: 'duplicate', detail: `“${clash.title}” is already in your vault.`, id: clash.id }, { status: 409 })
+
+  let next: Title = {
+    ...current,
+    title: pick.title,
+    kind: pick.kind,
+    year: pick.year,
+    tmdbId: pick.tmdbId,
+    tmdbType: pick.tmdbType,
+    anilistId: pick.anilistId,
+    tvmazeId: pick.tvmazeId,
+    malId: pick.malId,
+    poster: pick.poster,
+    backdrop: pick.backdrop,
+    genres: pick.genres.length ? pick.genres : current.genres,
+    overview: pick.overview || current.overview,
+    score: pick.score,
+    nextEpisode: null,
+    airStatus: null,
+    hasNew: false,
+    // Treated as a first look, so the new show's episodes aren't flagged as "new".
+    syncedAt: null,
+    updatedAt: now,
+  }
+  // Netlify stops a request at 10s. If the catalogue is slow, save the new link
+  // now (syncedAt stays empty, so the next sync finishes the details).
+  try {
+    const refreshed = await Promise.race([
+      refreshTitle(next, now),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+    ])
+    if (refreshed) next = refreshed.title
+  } catch (err) {
+    console.warn('[titles] rematch enrichment failed; the sync will finish it:', err instanceof Error ? err.message : err)
+  }
+  // Finished before the re-link: the real episode list counts as watched too.
+  if (current.status === 'completed') next = { ...next, ...applyStatus(next, 'completed', now) }
+  await upsertTitles([next])
+  return json(next)
+}
+
 async function bulk(req: Request): Promise<Response> {
   await requireEditor(req)
   const body = await readJson<{ ids?: unknown; action?: unknown; value?: unknown }>(req)
@@ -112,6 +167,11 @@ export default handler(async (req) => {
   if (rest === 'bulk') {
     if (req.method !== 'POST') return methodNotAllowed(['POST'])
     return bulk(req)
+  }
+  const re = /^([a-zA-Z0-9_-]{1,64})\/rematch$/.exec(rest)
+  if (re) {
+    if (req.method !== 'POST') return methodNotAllowed(['POST'])
+    return rematch(req, re[1])
   }
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(rest)) return fail(400, 'invalid_id')
   if (req.method === 'GET') {
