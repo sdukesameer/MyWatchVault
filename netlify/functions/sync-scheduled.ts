@@ -5,6 +5,7 @@
  */
 import type { Config } from '@netlify/functions'
 import { getMeta, setMeta } from '../lib/db.ts'
+import { purgeRateLimits } from '../lib/rateLimit.ts'
 import { refreshBatch } from '../lib/refresh.ts'
 
 export default async () => {
@@ -20,6 +21,7 @@ export default async () => {
   } catch (err) {
     console.error('[sync-scheduled] failed', err)
   }
+  await purgeRateLimits().catch((err) => console.error('[sync-scheduled] rate-limit purge failed', err))
 }
 
 export const config: Config = { schedule: '@hourly' }

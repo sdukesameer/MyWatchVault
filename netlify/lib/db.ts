@@ -178,9 +178,10 @@ export async function deleteTitles(ids: string[]): Promise<void> {
   }
 }
 
-export async function deleteAllTitles(): Promise<void> {
+/** Swaps the whole vault in one transaction: either every title lands or nothing changes. */
+export async function replaceAllTitles(titles: Title[]): Promise<void> {
   const c = await db()
-  await c.execute('DELETE FROM titles')
+  await c.batch([{ sql: 'DELETE FROM titles', args: [] }, ...titles.map((t) => ({ sql: UPSERT, args: rowArgs(t) }))], 'write')
 }
 
 export async function getMeta<T>(key: string): Promise<T | null> {
