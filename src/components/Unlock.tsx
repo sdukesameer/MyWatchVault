@@ -45,6 +45,8 @@ export function UnlockProvider({ children }: { children: ReactNode }) {
     try {
       const s = await api.login(passcode)
       qc.setQueryData(keys.session, s)
+      // Notes are only sent to the owner: fetch them now.
+      void qc.invalidateQueries({ queryKey: keys.titles })
       setOpen(false)
       toast('Editing unlocked on this device', { tone: 'success' })
     } catch (err) {

@@ -187,6 +187,7 @@ function Notes({ t }: { t: Title }) {
   const [tag, setTag] = useState('')
   return (
     <section className="card space-y-4 p-4 md:p-5">
+      {(editor || t.notes) && (
       <div>
         <label className="label" htmlFor="notes">
           Notes
@@ -202,6 +203,7 @@ function Notes({ t }: { t: Title }) {
           onBlur={(e) => e.target.value !== t.notes && patch(t, { notes: e.target.value })}
         />
       </div>
+      )}
       <div>
         <span className="label">Tags</span>
         <div className="flex flex-wrap items-center gap-1.5">

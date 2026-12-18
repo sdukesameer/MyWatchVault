@@ -49,7 +49,9 @@ function netlifyFunctions(): Plugin {
           })
           const response: Response = await mod.default(request, {})
           res.statusCode = response.status
-          response.headers.forEach((v, k) => res.setHeader(k, v))
+          response.headers.forEach((v, k) => k !== 'set-cookie' && res.setHeader(k, v))
+          const cookies = response.headers.getSetCookie()
+          if (cookies.length) res.setHeader('set-cookie', cookies)
           res.end(Buffer.from(await response.arrayBuffer()))
         } catch (err) {
           console.error(err)
