@@ -180,14 +180,14 @@ export function setupSearch(searchInput, dropdown, state, getCachedSearch, setCa
             div.dataset.index = idx;
             
             const posterHTML = item.poster 
-                ? `<img src="${item.poster}" class="card-poster-placeholder" style="width:40px;height:56px;border-radius:6px;object-fit:cover;">` 
+                ? `<img src="${escapeHTML(item.poster)}" class="card-poster-placeholder" style="width:40px;height:56px;border-radius:6px;object-fit:cover;">` 
                 : `<div class="card-poster-placeholder" style="width:40px;height:56px;font-size:24px;border-radius:6px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;">🎬</div>`;
             
             div.innerHTML = `
                 ${posterHTML}
                 <div class="search-item-info">
-                    <div class="search-item-title">${escapeHTML(item.title)} ${item.year ? `(${item.year})` : ''}</div>
-                    <div class="search-item-meta">${item.category} ${item.globalRating ? '· ' + item.globalRating : ''}</div>
+                    <div class="search-item-title">${escapeHTML(item.title)} ${item.year ? `(${escapeHTML(String(item.year))})` : ''}</div>
+                    <div class="search-item-meta">${escapeHTML(item.category || '')} ${item.globalRating ? '· ' + escapeHTML(String(item.globalRating)) : ''}</div>
                 </div>
                 ${inLib
                     ? `<span style="font-size:11px;color:var(--success);font-weight:600;">✓ In Vault</span>`

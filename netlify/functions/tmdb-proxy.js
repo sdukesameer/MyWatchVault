@@ -1,70 +1,86 @@
 // netlify/functions/tmdb-proxy.js
-// Proxies TMDB requests to hide the API key
+// Proxies TMDB requests to hide the API key. Only the handful of lookups the app makes
+// are allowed, with validated parameters, so this can't be used as a general TMDB proxy.
+
+const { checkOrigin, corsHeaders: cors, clientIp, rateLimit } = require('../lib/security');
+
+const TMDB_BASE = 'https://api.themoviedb.org/3';
+const MAX_QUERY_LENGTH = 200;
+// A full sync makes a couple of lookups per title, so keep this generous.
+const RATE_LIMIT = { limit: 600, windowMs: 10 * 60 * 1000 };
+
+// endpoint → path builder. Search endpoints take `query`; the rest take a numeric id.
+const ENDPOINTS = {
+    'search-movie': () => '/search/movie',
+    'search-tv': () => '/search/tv',
+    'tv-details': id => `/tv/${id}`,
+    'movie-details': id => `/movie/${id}`,
+    'tv-similar': id => `/tv/${id}/recommendations`,
+    'movie-similar': id => `/movie/${id}/recommendations`
+};
 
 exports.handler = async (event, context) => {
     context.callbackWaitsForEmptyEventLoop = false;
-    
-    const origin = event.headers.origin || event.headers.Origin || '';
-    const allowedOrigins = ['http://localhost:3000', 'https://mywatchvault.netlify.app', 'http://127.0.0.1:5500'];
-    const corsHeaders = {
-        'Access-Control-Allow-Origin': allowedOrigins.includes(origin) ? origin : allowedOrigins[1],
-        'Access-Control-Allow-Headers': 'Content-Type',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS'
-    };
+
+    const corsHeaders = cors(event, 'GET, OPTIONS');
+    const json = (statusCode, payload, extra = {}) => ({
+        statusCode,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra },
+        body: JSON.stringify(payload)
+    });
 
     if (event.httpMethod === 'OPTIONS') {
         return { statusCode: 200, headers: corsHeaders, body: '' };
     }
 
-    if (origin && !allowedOrigins.includes(origin) && !origin.includes('127.0.0.1') && !origin.includes('localhost')) {
-        return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: 'Forbidden Origin' }) };
+    if (!checkOrigin(event)) {
+        return json(403, { error: 'Forbidden Origin' });
     }
 
     if (event.httpMethod !== 'GET') {
-        return { statusCode: 405, headers: corsHeaders, body: 'Method Not Allowed' };
+        return json(405, { error: 'Method Not Allowed' });
+    }
+
+    const limited = rateLimit(`tmdb:${clientIp(event)}`, RATE_LIMIT.limit, RATE_LIMIT.windowMs);
+    if (!limited.ok) {
+        return json(429, { error: 'Too many requests' }, { 'Retry-After': String(limited.retryAfter) });
     }
 
     const tmdbKey = process.env.TMDB_API_KEY;
     if (!tmdbKey) {
-        return { statusCode: 401, headers: corsHeaders, body: JSON.stringify({ error: 'TMDB API Key missing in Netlify' }) };
+        return json(503, { error: 'TMDB is not configured' });
     }
 
-    const endpoint = event.queryStringParameters.endpoint;
-    const query = event.queryStringParameters.query;
-    const tvId = event.queryStringParameters.tvId;
+    const params = event.queryStringParameters || {};
+    const endpoint = String(params.endpoint || '');
+    const build = Object.prototype.hasOwnProperty.call(ENDPOINTS, endpoint) ? ENDPOINTS[endpoint] : null;
+    if (!build) return json(400, { error: 'Invalid endpoint or parameters' });
 
-    let url = '';
-    if (endpoint === 'search-movie') {
-        url = `https://api.themoviedb.org/3/search/movie?api_key=${tmdbKey}&query=${encodeURIComponent(query)}`;
-    } else if (endpoint === 'search-tv') {
-        url = `https://api.themoviedb.org/3/search/tv?api_key=${tmdbKey}&query=${encodeURIComponent(query)}`;
-    } else if (endpoint === 'tv-details' && tvId) {
-        url = `https://api.themoviedb.org/3/tv/${tvId}?api_key=${tmdbKey}`;
-    } else if (endpoint === 'movie-details' && tvId) {
-        url = `https://api.themoviedb.org/3/movie/${tvId}?api_key=${tmdbKey}`;
-    } else if (endpoint === 'tv-similar' && tvId) {
-        url = `https://api.themoviedb.org/3/tv/${tvId}/recommendations?api_key=${tmdbKey}`;
-    } else if (endpoint === 'movie-similar' && tvId) {
-        url = `https://api.themoviedb.org/3/movie/${tvId}/recommendations?api_key=${tmdbKey}`;
+    const url = new URL(TMDB_BASE);
+    if (endpoint.startsWith('search-')) {
+        const query = String(params.query || '').trim();
+        if (!query || query.length > MAX_QUERY_LENGTH) return json(400, { error: 'Invalid endpoint or parameters' });
+        url.pathname += build();
+        url.searchParams.set('query', query);
     } else {
-        return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: 'Invalid endpoint or parameters' }) };
+        // Ids are interpolated into the path, so anything but digits could walk to
+        // another TMDB endpoint on our key.
+        const id = String(params.tvId || '');
+        if (!/^\d{1,10}$/.test(id)) return json(400, { error: 'Invalid endpoint or parameters' });
+        url.pathname += build(id);
     }
+    url.searchParams.set('api_key', tmdbKey);
 
     try {
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`TMDB responded with ${res.status}`);
+        if (!res.ok) {
+            console.warn(`[tmdb-proxy] ${endpoint} → TMDB ${res.status}`);
+            return json(res.status === 404 ? 404 : 502, { error: `TMDB responded with ${res.status}` });
+        }
         const data = await res.json();
-        
-        return {
-            statusCode: 200,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            body: JSON.stringify(data),
-        };
+        return json(200, data);
     } catch (err) {
-        return {
-            statusCode: 500,
-            headers: corsHeaders,
-            body: JSON.stringify({ error: err.message })
-        };
+        console.error('[tmdb-proxy]', err.message);
+        return json(502, { error: 'TMDB request failed' });
     }
 };

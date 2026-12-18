@@ -94,7 +94,10 @@ but only someone with the admin passcode can **edit**.
 2. Add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `ADMIN_PASSCODE` to your Netlify
    environment variables. The table is created automatically on first use.
 3. Open **Settings ⚙️ → Cloud Sync** and enter the passcode to unlock editing. The passcode
-   lives in `sessionStorage`, so closing the tab locks it again.
+   is exchanged for a signed editor session that expires after 12 hours and lives in
+   `sessionStorage`, so closing the tab locks it again. The passcode itself is never stored.
+   Use a long random passcode: login attempts are rate-limited, and changing
+   `ADMIN_PASSCODE` signs every session out.
 
 Only text is stored — titles, statuses, seasons, ratings, tags and notes. Poster images are
 never written to the database; they're re-fetched locally from the free artwork sources, so
@@ -107,6 +110,7 @@ This project uses a **Server-Side API Proxy** pattern.
 - In **production (Netlify)**, frontend requests go to `/.netlify/functions/ai-proxy`. The Netlify serverless function securely reads environment variables and makes the actual calls to Gemini, Groq, OpenRouter, and Cohere.
 - The AI proxy implements a **cascade fallback**: it tries Gemini Flash first, then Gemini Flash Lite, then Groq 70B, Groq 8B, OpenRouter, and finally Cohere Command R.
 - In **local development only**, the app falls back to direct API calls using the keys you put in `js/env.js`. That file is gitignored.
+- Every function only answers this site's own origins, is rate-limited per IP, and caps request sizes. The TMDB proxy only allows the six lookups the app makes, with numeric ids, so it can't be used as a general TMDB proxy on your key. Security headers (CSP without inline script, `X-Frame-Options`, `nosniff`, …) are set in `netlify.toml`.
 - `build-env.js` deliberately writes an **empty** `js/env.js` during the Netlify build. `js/env.js` is served to the browser, so any key written there would be readable by every visitor. Real keys stay in the Netlify environment and are only read server-side by the proxy functions. The browser never falls back to direct keyed calls in production.
 
 ## Getting the AI working

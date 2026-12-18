@@ -197,7 +197,7 @@ export function renderSyncScreen(library, syncResults) {
         const hasNew = result?.hasNewContent && !result?.upToDate;
 
         const posterHTML = media.poster
-            ? `<img class="sync-card-poster" src="${media.poster}" alt="${media.title}" onerror="this.style.display='none'">`
+            ? `<img class="sync-card-poster" src="${escapeHTML(media.poster)}" alt="${escapeHTML(media.title)}" data-fallback="hide">`
             : `<div class="sync-card-poster" style="display:flex;align-items:center;justify-content:center;font-size:24px;">${CAT_EMOJI[media.category]}</div>`;
 
         card.innerHTML = `
@@ -205,7 +205,7 @@ export function renderSyncScreen(library, syncResults) {
                 ${posterHTML}
                 <div class="sync-card-info">
                     <div class="sync-card-title">${escapeHTML(media.title)}</div>
-                    <div class="sync-card-meta">${CAT_LABELS[media.category]} · ${STATUS_LABELS[media.status] || media.status}</div>
+                    <div class="sync-card-meta">${escapeHTML(CAT_LABELS[media.category] || '')} · ${escapeHTML(STATUS_LABELS[media.status] || media.status)}</div>
                 </div>
                 ${hasNew
                     ? `<span class="sync-new-tag">🆕 NEW</span>`

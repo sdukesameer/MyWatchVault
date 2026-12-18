@@ -295,7 +295,7 @@ export function renderGrid(filteredLib, syncResults, currentCat, onCardClick, is
 
         const escapedTitle = escapeHTML(media.title);
         const posterHTML = media.poster
-            ? `<img src="${escapeHTML(media.poster)}" alt="${escapedTitle}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+            ? `<img src="${escapeHTML(media.poster)}" alt="${escapedTitle}" loading="lazy" data-fallback="next">`
             : '';
         const placeholderStyle = media.poster ? 'style="display:none"' : '';
 
@@ -337,7 +337,7 @@ export function renderGrid(filteredLib, syncResults, currentCat, onCardClick, is
                 </div>
                 ${selectMode
                     ? `<div class="card-select-box">${selectedIds.has(media.id) ? '✓' : ''}</div>`
-                    : `<div class="card-badge ${media.category?.split('-')[0]}">${CAT_LABELS[media.category] || 'Unknown'}</div>`}
+                    : `<div class="card-badge ${escapeHTML(media.category?.split('-')[0] || '')}">${CAT_LABELS[media.category] || 'Unknown'}</div>`}
                 <div class="card-status-dot ${statusDotClass}" title="${STATUS_LABELS[media.status] || ''}"></div>
                 ${quickWatchHTML}
                 ${newBadge}
@@ -383,7 +383,7 @@ export function openDetailModal(media) {
 
     const posterWrap = document.getElementById('detail-poster-wrap');
     if (media.poster) {
-        posterWrap.innerHTML = `<img class="detail-poster" src="${escapeHTML(media.poster)}" alt="${escapeHTML(media.title)}" onerror="this.outerHTML='<div class=detail-poster-placeholder>${CAT_EMOJI[media.category]}</div>'">`;
+        posterWrap.innerHTML = `<img class="detail-poster" src="${escapeHTML(media.poster)}" alt="${escapeHTML(media.title)}" data-fallback="replace" data-fallback-class="detail-poster-placeholder" data-fallback-text="${escapeHTML(CAT_EMOJI[media.category] || '🎬')}">`;
     } else {
         posterWrap.innerHTML = `<div class="detail-poster-placeholder">${CAT_EMOJI[media.category] || '🎬'}</div>`;
     }
@@ -723,7 +723,7 @@ export function renderSimilar(items, { loading = false, onAdd, ownedTitles = new
         card.className = 'similar-card';
         const poster = item.poster
             ? `<img class="similar-poster" src="${escapeHTML(item.poster)}" alt="" loading="lazy"
-                    onerror="this.outerHTML='<div class=&quot;similar-poster&quot;>${CAT_EMOJI[item.category] || '🎬'}</div>'">`
+                    data-fallback="replace" data-fallback-class="similar-poster" data-fallback-text="${escapeHTML(CAT_EMOJI[item.category] || '🎬')}">`
             : `<div class="similar-poster">${CAT_EMOJI[item.category] || '🎬'}</div>`;
 
         card.innerHTML = `

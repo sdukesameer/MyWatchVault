@@ -1,36 +1,54 @@
 // netlify/functions/ai-proxy.js
 // Keeps API keys server-side. Frontend calls /.netlify/functions/ai-proxy
 
+const { checkOrigin, corsHeaders: cors, clientIp, rateLimit } = require('../lib/security');
+
+// The app's largest prompt (recommendations) is a few KB; anything far bigger is abuse.
+const MAX_PROMPT_CHARS = 20000;
+// Recommendations and "similar titles" fallbacks are a handful of calls per session.
+const RATE_LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 };
+
 exports.handler = async (event, context) => {
     context.callbackWaitsForEmptyEventLoop = false;
-    
-    const origin = event.headers.origin || event.headers.Origin || '';
-    const allowedOrigins = ['http://localhost:3000', 'https://mywatchvault.netlify.app', 'http://127.0.0.1:5500'];
-    const corsHeaders = {
-        'Access-Control-Allow-Origin': allowedOrigins.includes(origin) ? origin : allowedOrigins[1],
-        'Access-Control-Allow-Headers': 'Content-Type',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS'
-    };
+
+    const corsHeaders = cors(event, 'POST, OPTIONS');
+    const json = (statusCode, payload, extra = {}) => ({
+        statusCode,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra },
+        body: JSON.stringify(payload)
+    });
 
     if (event.httpMethod === 'OPTIONS') {
         return { statusCode: 200, headers: corsHeaders, body: '' };
     }
 
-    if (origin && !allowedOrigins.includes(origin) && !origin.includes('127.0.0.1') && !origin.includes('localhost')) {
-        return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: 'Forbidden Origin' }) };
+    if (!checkOrigin(event)) {
+        return json(403, { error: 'Forbidden Origin' });
     }
 
     if (event.httpMethod !== 'POST') {
-        return { statusCode: 405, headers: corsHeaders, body: 'Method Not Allowed' };
+        return json(405, { error: 'Method Not Allowed' });
+    }
+
+    const limited = rateLimit(`ai:${clientIp(event)}`, RATE_LIMIT.limit, RATE_LIMIT.windowMs);
+    if (!limited.ok) {
+        return json(429, { error: 'Too many AI requests — try again later' }, { 'Retry-After': String(limited.retryAfter) });
+    }
+
+    if ((event.body || '').length > MAX_PROMPT_CHARS * 2) {
+        return json(413, { error: 'Request too large' });
     }
 
     let body;
-    try { body = JSON.parse(event.body); }
-    catch { return { statusCode: 400, body: 'Invalid JSON' }; }
+    try { body = JSON.parse(event.body || '{}'); }
+    catch { return json(400, { error: 'Invalid JSON' }); }
 
-    const { prompt } = body;
-    if (!prompt) {
-        return { statusCode: 400, body: 'Missing prompt' };
+    const { prompt } = body || {};
+    if (typeof prompt !== 'string' || !prompt.trim()) {
+        return json(400, { error: 'Missing prompt' });
+    }
+    if (prompt.length > MAX_PROMPT_CHARS) {
+        return json(413, { error: 'Prompt too large' });
     }
 
     const geminiKey = process.env.GEMINI_API_KEY;
@@ -51,10 +69,11 @@ exports.handler = async (event, context) => {
     async function gemini25Flash(prompt) {
         if (!geminiKey) throw new Error("Gemini Key missing");
         const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`,
             {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                // Key in a header, not the URL, so it can't surface in logged URLs.
+                headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
                 body: JSON.stringify({
                     contents: [{ parts: [{ text: prompt }] }]
                 })
@@ -69,10 +88,11 @@ exports.handler = async (event, context) => {
     async function gemini25FlashLite(prompt) {
         if (!geminiKey) throw new Error("Gemini Key missing");
         const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiKey}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent`,
             {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                // Key in a header, not the URL, so it can't surface in logged URLs.
+                headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
                 body: JSON.stringify({
                     contents: [{ parts: [{ text: prompt }] }]
                 })
@@ -227,16 +247,10 @@ exports.handler = async (event, context) => {
     }
 
     if (!text) {
-        return {
-            statusCode: 500,
-            headers: corsHeaders,
-            body: JSON.stringify({ error: 'All AI providers failed', details: errorDetails.join(', ') })
-        };
+        // Only provider names and HTTP status codes go back — enough for the client to
+        // explain the failure, never upstream response bodies.
+        return json(500, { error: 'All AI providers failed', details: errorDetails.join(', ') });
     }
 
-    return {
-        statusCode: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, providerUsed }),
-    };
+    return json(200, { text, providerUsed });
 };

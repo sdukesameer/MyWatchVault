@@ -21,6 +21,7 @@ const ONLY = flag('only', null);
 const HEADED = args.includes('--headed');
 const LIVE = args.includes('--live');
 const PASSCODE = 'test-pass';
+const SESSION_TOKEN = '9999999999999.test-session';
 
 const CHROME_PATHS = [
     process.env.CHROME_PATH,
@@ -109,9 +110,14 @@ async function newPage(browser, { library = LIB, prefs = {}, cloud = null, viewp
         }
         const body = JSON.parse(route.request().postData() || '{}');
         if (body.action === 'login') {
+            const session = JSON.stringify({ ok: true, token: SESSION_TOKEN, expiresAt: Date.now() + 3600e3 });
             return route.fulfill({ status: body.passcode === PASSCODE ? 200 : 401,
                 contentType: 'application/json',
-                body: body.passcode === PASSCODE ? '{"ok":true}' : '{"error":"Incorrect passcode"}' });
+                body: body.passcode === PASSCODE ? session : '{"error":"Incorrect passcode"}' });
+        }
+        // Saves must carry the session token, never the passcode itself.
+        if (body.token !== SESSION_TOKEN || 'passcode' in body) {
+            return route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"Session expired"}' });
         }
         cloud.saves.push(body.library);
         cloud.library = body.library;

@@ -1,10 +1,23 @@
 // netlify/functions/db.js
-// Turso-backed storage for the vault. Reads are public; writes need the admin passcode.
+// Turso-backed storage for the vault. Reads are public; writes need an editor session,
+// which is issued in exchange for the admin passcode.
 //
 // Netlify environment variables:
 //   TURSO_DATABASE_URL  e.g. libsql://your-db-name.turso.io
 //   TURSO_AUTH_TOKEN    token from `turso db tokens create <db>`
-//   ADMIN_PASSCODE      the passcode that unlocks editing
+//   ADMIN_PASSCODE      the passcode that unlocks editing (use a long random one)
+
+const crypto = require('crypto');
+const { checkOrigin, corsHeaders: cors, clientIp, rateLimit } = require('../lib/security');
+
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_LIBRARY_ITEMS = 10000;
+const LIMITS = {
+    login: { limit: 10, windowMs: 15 * 60 * 1000 },   // passcode guesses per IP
+    read: { limit: 120, windowMs: 10 * 60 * 1000 },
+    write: { limit: 120, windowMs: 10 * 60 * 1000 }
+};
 
 const VAULT_ROW_ID = 1;
 
@@ -66,36 +79,59 @@ async function ensureTable() {
     }]);
 }
 
-// Timing-safe-ish comparison so the passcode can't be probed byte by byte.
+const sha256 = value => crypto.createHash('sha256').update(String(value)).digest();
+
+// Hash both sides first so the comparison is constant-time and doesn't leak the length.
 function passcodeMatches(supplied) {
     const expected = process.env.ADMIN_PASSCODE || '';
-    if (!expected) return false;
-    const a = String(supplied || '');
-    if (a.length !== expected.length) return false;
-    let diff = 0;
-    for (let i = 0; i < expected.length; i++) diff |= a.charCodeAt(i) ^ expected.charCodeAt(i);
-    return diff === 0;
+    if (!expected || typeof supplied !== 'string' || !supplied) return false;
+    return crypto.timingSafeEqual(sha256(supplied), sha256(expected));
+}
+
+// Editor sessions are stateless signed tokens ("<expiry>.<hmac>"), so the browser keeps
+// a token that expires instead of the passcode itself. The signing key is derived from
+// the passcode: changing ADMIN_PASSCODE signs everyone out.
+function sessionKey() {
+    return crypto.createHash('sha256').update('watchvault-session|' + (process.env.ADMIN_PASSCODE || '')).digest();
+}
+
+function signSession(expiresAt) {
+    return crypto.createHmac('sha256', sessionKey()).update(`wv1.${expiresAt}`).digest('base64url');
+}
+
+function issueSession() {
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    return { token: `${expiresAt}.${signSession(expiresAt)}`, expiresAt };
+}
+
+function sessionValid(token) {
+    if (!process.env.ADMIN_PASSCODE || typeof token !== 'string') return false;
+    const [exp, sig] = token.split('.');
+    const expiresAt = Number(exp);
+    if (!sig || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return false;
+    const expected = Buffer.from(signSession(expiresAt));
+    const given = Buffer.from(sig);
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
 exports.handler = async (event, context) => {
     context.callbackWaitsForEmptyEventLoop = false;
 
-    const origin = event.headers.origin || event.headers.Origin || '';
-    const allowedOrigins = ['http://localhost:3000', 'https://mywatchvault.netlify.app', 'http://127.0.0.1:5500'];
-    const isLocal = origin.includes('127.0.0.1') || origin.includes('localhost');
-    const corsHeaders = {
-        'Access-Control-Allow-Origin': allowedOrigins.includes(origin) || isLocal ? (origin || allowedOrigins[1]) : allowedOrigins[1],
-        'Access-Control-Allow-Headers': 'Content-Type',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
-    };
-    const json = (statusCode, payload) => ({
+    const corsHeaders = cors(event, 'GET, POST, OPTIONS');
+    const json = (statusCode, payload, extra = {}) => ({
         statusCode,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra },
         body: JSON.stringify(payload)
     });
+    const ip = clientIp(event);
+    const throttled = (bucket) => {
+        const { limit, windowMs } = LIMITS[bucket];
+        const r = rateLimit(`db-${bucket}:${ip}`, limit, windowMs);
+        return r.ok ? null : json(429, { error: 'Too many requests — try again later' }, { 'Retry-After': String(r.retryAfter) });
+    };
 
     if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers: corsHeaders, body: '' };
-    if (origin && !allowedOrigins.includes(origin) && !isLocal) {
+    if (!checkOrigin(event)) {
         return json(403, { error: 'Forbidden Origin' });
     }
 
@@ -112,6 +148,8 @@ exports.handler = async (event, context) => {
 
         // ── Read the vault (public).
         if (event.httpMethod === 'GET') {
+            const busy = throttled('read');
+            if (busy) return busy;
             await ensureTable();
             const [row] = await turso([
                 { sql: 'SELECT data FROM vault WHERE id = ?', args: [{ type: 'integer', value: String(VAULT_ROW_ID) }] }
@@ -131,28 +169,45 @@ exports.handler = async (event, context) => {
             return json(405, { error: 'Method Not Allowed' });
         }
 
+        if ((event.body || '').length > MAX_BODY_BYTES) return json(413, { error: 'Vault too large' });
+
         let body;
         try { body = JSON.parse(event.body || '{}'); }
         catch { return json(400, { error: 'Invalid JSON' }); }
+        if (!body || typeof body !== 'object') return json(400, { error: 'Invalid JSON' });
 
-        // ── Login: verify the passcode without touching data.
+        // ── Login: verify the passcode and hand back a short-lived editor session.
         if (body.action === 'login') {
+            const busy = throttled('login');
+            if (busy) return busy;
             if (!process.env.ADMIN_PASSCODE) return json(503, { error: 'No admin passcode configured' });
             return passcodeMatches(body.passcode)
-                ? json(200, { ok: true })
+                ? json(200, { ok: true, ...issueSession() })
                 : json(401, { error: 'Incorrect passcode' });
         }
 
-        // ── Save: writes require the passcode.
+        // ── Save: writes need a valid session. A raw passcode is still accepted (but
+        // rate-limited like a login) so tabs running the previous build keep working.
         if (body.action === 'save') {
-            if (!passcodeMatches(body.passcode)) return json(401, { error: 'Incorrect passcode' });
+            const busy = throttled('write');
+            if (busy) return busy;
+            let authorised = sessionValid(body.token);
+            if (!authorised && body.passcode !== undefined) {
+                const guessing = throttled('login');
+                if (guessing) return guessing;
+                authorised = passcodeMatches(body.passcode);
+            }
+            if (!authorised) return json(401, { error: 'Session expired — log in again' });
             if (!Array.isArray(body.library)) return json(400, { error: 'library must be an array' });
+            if (body.library.length > MAX_LIBRARY_ITEMS) return json(413, { error: 'Vault too large' });
+            const syncMeta = body.syncMeta && typeof body.syncMeta === 'object' && !Array.isArray(body.syncMeta)
+                ? body.syncMeta : {};
 
             await ensureTable();
             const updatedAt = new Date().toISOString();
             const payload = JSON.stringify({
                 library: body.library,
-                syncMeta: body.syncMeta || {},
+                syncMeta,
                 updatedAt
             });
 
@@ -167,7 +222,8 @@ exports.handler = async (event, context) => {
 
         return json(400, { error: 'Unknown action' });
     } catch (err) {
+        // Details stay in the function log; the client only needs to know it failed.
         console.error('[db]', err);
-        return json(500, { error: err.message });
+        return json(500, { error: 'Cloud database error' });
     }
 };

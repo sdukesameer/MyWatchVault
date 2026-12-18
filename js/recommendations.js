@@ -158,7 +158,7 @@ export function renderRecommendations(items, library, onQuickAdd, onOpenDetail, 
 
         const escapedTitle = escapeHTML(item.title);
         const posterHTML = item.poster
-            ? `<img src="${escapeHTML(item.poster)}" alt="${escapedTitle}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+            ? `<img src="${escapeHTML(item.poster)}" alt="${escapedTitle}" loading="lazy" data-fallback="next">`
             : '';
         const placeholderStyle = item.poster ? 'style="display:none"' : '';
 
@@ -169,7 +169,7 @@ export function renderRecommendations(items, library, onQuickAdd, onOpenDetail, 
                     <span>${CAT_EMOJI[item.category] || '🎬'}</span>
                     <span>${escapedTitle.slice(0, 18)}</span>
                 </div>
-                <div class="card-badge ${item.category?.split('-')[0]}">${CAT_LABELS[item.category] || 'Unknown'}</div>
+                <div class="card-badge ${escapeHTML(item.category?.split('-')[0] || '')}">${CAT_LABELS[item.category] || 'Unknown'}</div>
             </div>
             <div class="card-body">
                 <div class="card-title" title="${escapedTitle}">${escapedTitle}</div>

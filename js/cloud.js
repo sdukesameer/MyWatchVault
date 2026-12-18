@@ -1,28 +1,39 @@
 // js/cloud.js
-// Talks to the Turso-backed Netlify function. Reading is open to anyone; writing
-// needs the admin passcode, which is held in sessionStorage for the tab's lifetime.
+// Talks to the Turso-backed Netlify function. Reading is open to anyone; writing needs
+// an editor session. The passcode is exchanged for a signed, expiring session token at
+// login and is never stored — only the token is kept in sessionStorage for the tab.
 
 const DB_ENDPOINT = '/.netlify/functions/db';
-const PASSCODE_KEY = 'watchvault_admin_passcode';
+const SESSION_KEY = 'watchvault_editor_session';
+const LEGACY_PASSCODE_KEY = 'watchvault_admin_passcode';
 
 let status = { configured: false, canLogin: false, checked: false };
 
 export function cloudStatus() { return status; }
 export function isCloudEnabled() { return status.configured; }
 
-export function getPasscode() {
-    try { return sessionStorage.getItem(PASSCODE_KEY) || ''; } catch { return ''; }
-}
-export function isEditor() { return Boolean(getPasscode()); }
+// Earlier builds kept the raw passcode here; drop it so it doesn't linger in storage.
+try { sessionStorage.removeItem(LEGACY_PASSCODE_KEY); } catch { /* storage unavailable */ }
 
-function setPasscode(code) {
+function readSession() {
     try {
-        if (code) sessionStorage.setItem(PASSCODE_KEY, code);
-        else sessionStorage.removeItem(PASSCODE_KEY);
+        const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+        if (s && typeof s.token === 'string' && Number(s.expiresAt) > Date.now()) return s;
+    } catch { /* corrupt or unavailable — treat as logged out */ }
+    return null;
+}
+
+export function getSessionToken() { return readSession()?.token || ''; }
+export function isEditor() { return Boolean(readSession()); }
+
+function setSession(session) {
+    try {
+        if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        else sessionStorage.removeItem(SESSION_KEY);
     } catch { /* private mode — editing just won't persist across reloads */ }
 }
 
-export function logout() { setPasscode(''); }
+export function logout() { setSession(null); }
 
 // Probes whether cloud sync is set up at all, so the UI can stay local-only otherwise.
 export async function checkCloud() {
@@ -43,11 +54,10 @@ export async function login(passcode) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'login', passcode })
     });
-    if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || `Login failed (${res.status})`);
-    }
-    setPasscode(passcode);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Login failed (${res.status})`);
+    if (!data.token) throw new Error('Login failed — no session returned');
+    setSession({ token: data.token, expiresAt: Number(data.expiresAt) || Date.now() + 60 * 60 * 1000 });
     return true;
 }
 
@@ -67,13 +77,13 @@ function stripArtwork(library) {
 }
 
 export async function push(library, syncMeta = {}) {
-    const passcode = getPasscode();
-    if (!passcode) throw new Error('Not logged in');
+    const token = getSessionToken();
+    if (!token) throw new Error('Not logged in');
 
     const res = await fetch(DB_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save', passcode, library: stripArtwork(library), syncMeta })
+        body: JSON.stringify({ action: 'save', token, library: stripArtwork(library), syncMeta })
     });
 
     if (res.status === 401) { logout(); throw new Error('Session expired — log in again'); }

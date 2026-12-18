@@ -8,6 +8,30 @@ export function escapeHTML(str) {
     }[tag] || tag));
 }
 
+// Broken images fall back through data attributes rather than inline onerror="" handlers,
+// so the Content-Security-Policy can forbid inline script entirely.
+//   data-fallback="hide"     hide the image
+//   data-fallback="next"     hide it and reveal the next sibling (the placeholder)
+//   data-fallback="replace"  swap it for a <div class="{data-fallback-class}">{data-fallback-text}</div>
+// 'error' doesn't bubble, so one capturing listener on the document sees every image.
+function onImageError(e) {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const mode = img.dataset.fallback;
+    if (mode === 'hide') {
+        img.style.display = 'none';
+    } else if (mode === 'next') {
+        img.style.display = 'none';
+        if (img.nextElementSibling) img.nextElementSibling.style.display = 'flex';
+    } else if (mode === 'replace') {
+        const div = document.createElement('div');
+        div.className = img.dataset.fallbackClass || '';
+        div.textContent = img.dataset.fallbackText || '';
+        img.replaceWith(div);
+    }
+}
+if (typeof document !== 'undefined') document.addEventListener('error', onImageError, true);
+
 let activeToasts = 0;
 export function showToast(msg, type = 'info', actionText = null, onAction = null, duration = 3200) {
     if (activeToasts >= 3) return; // Prevent spam
