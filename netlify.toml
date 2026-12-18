@@ -1,16 +1,18 @@
 [build]
-  publish = "."
-  command = "node build-env.js"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
 
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+  # libsql ships a native binding for local files; Turso is reached over HTTP.
+  external_node_modules = ["@libsql/client"]
 
-[[redirects]]
-  from = "/.netlify/functions/*"
-  to = "/.netlify/functions/:splat"
-  status = 200
-
+# Functions declare their own /api/* routes (export const config = { path }), and
+# function routing runs before redirects, so this SPA fallback never sees /api.
 [[redirects]]
   from = "/*"
   to = "/index.html"
@@ -19,14 +21,19 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    # No inline script anywhere (image fallbacks use data attributes), so script-src is
-    # 'self' only. Inline style attributes are used throughout, hence 'unsafe-inline' for
-    # styles. connect-src lists every keyless metadata API the browser calls directly; the
-    # AI and TMDB hosts are only reached directly in local development.
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.jikan.moe https://graphql.anilist.co https://api.tvmaze.com https://kitsu.io https://kitsu.app https://itunes.apple.com https://en.wikipedia.org https://api.themoviedb.org https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.cohere.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     Cross-Origin-Opener-Policy = "same-origin"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

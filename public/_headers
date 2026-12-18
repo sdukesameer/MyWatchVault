@@ -1,0 +1,9 @@
+# Production Content-Security-Policy. Kept here rather than in netlify.toml because
+# `netlify dev` would apply that one too, and the React dev preamble is an inline
+# script. scripts/check-csp.mjs fails the build if this stops being strict.
+#
+# connect-src is 'self' only: every catalogue and AI call goes through /api, so the
+# browser never talks to a third-party API directly. img-src stays https: for posters.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

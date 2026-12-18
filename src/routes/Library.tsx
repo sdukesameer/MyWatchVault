@@ -1,0 +1,306 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { CheckSquare, LayoutGrid, List, Search, SlidersHorizontal, Tag, Trash2, X } from 'lucide-react'
+import type { Status } from '@shared/types'
+import { STATUSES } from '@shared/types'
+import { isEpisodic, progress, watchedCount, totalCount } from '@shared/progress'
+import { TitleCard, titleSubline } from '@/components/Cards'
+import { Poster } from '@/components/Poster'
+import { useSearchPalette } from '@/components/SearchPalette'
+import { useUnlock } from '@/components/Unlock'
+import { Empty, ProgressBar, Segmented, StatusBadge, StatusMenu, Stars } from '@/components/ui'
+import { STATUS_LABEL, STATUS_TONE, KIND_LABEL } from '@/lib/format'
+import { useBulk, useTitles } from '@/lib/queries'
+import { filterLibrary, genresOf, kindMatches, type KindFilter, type LibraryFilter, type SortKey } from '@/lib/select'
+import { cn } from '@/lib/cn'
+
+const SORTS: { value: SortKey; label: string }[] = [
+  { value: 'recent', label: 'Recently added' },
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'title', label: 'Title A–Z' },
+  { value: 'rating', label: 'My rating' },
+  { value: 'score', label: 'Public score' },
+  { value: 'year', label: 'Release year' },
+  { value: 'progress', label: 'Most watched' },
+]
+
+const PAGE = 120
+
+export default function Library() {
+  const { data: titles = [] } = useTitles()
+  const [params, setParams] = useSearchParams()
+  const [view, setView] = useState<'grid' | 'list'>(() => (localStorage.getItem('wv2_view') as 'grid' | 'list') || 'grid')
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [shown, setShown] = useState(PAGE)
+  const [showFilters, setShowFilters] = useState(false)
+  const bulk = useBulk()
+  const { requestEdit } = useUnlock()
+  const openSearch = useSearchPalette()
+
+  const filter: LibraryFilter = {
+    q: params.get('q') ?? '',
+    kind: (params.get('kind') as KindFilter) || 'all',
+    status: (params.get('status') as LibraryFilter['status']) || 'all',
+    genre: params.get('genre') ?? '',
+    minRating: Number(params.get('rating')) || 0,
+    sort: (params.get('sort') as SortKey) || 'recent',
+  }
+  const set = (k: string, v: string) => {
+    const next = new URLSearchParams(params)
+    if (!v || v === 'all' || v === '0' || (k === 'sort' && v === 'recent')) next.delete(k)
+    else next.set(k, v)
+    setParams(next, { replace: true })
+    setShown(PAGE)
+  }
+
+  useEffect(() => { localStorage.setItem('wv2_view', view) }, [view])
+
+  const visible = useMemo(() => filterLibrary(titles, filter), [titles, filter.q, filter.kind, filter.status, filter.genre, filter.minRating, filter.sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const kindScoped = useMemo(() => titles.filter((t) => kindMatches(t.kind, filter.kind)), [titles, filter.kind])
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: kindScoped.length, new: 0 }
+    for (const t of kindScoped) {
+      c[t.status] = (c[t.status] ?? 0) + 1
+      if (t.hasNew) c.new++
+    }
+    return c
+  }, [kindScoped])
+  const genres = useMemo(() => genresOf(titles).slice(0, 30), [titles])
+
+  // Render progressively: hundreds of posters at once is a slow first paint.
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el) return
+    const io = new IntersectionObserver((es) => es[0].isIntersecting && setShown((n) => n + PAGE), { rootMargin: '800px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [visible.length])
+
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const endSelect = () => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
+  const ids = [...selected]
+  const activeFilters = (filter.genre ? 1 : 0) + (filter.minRating ? 1 : 0)
+
+  return (
+    <div className="px-4 pt-6 md:px-8 lg:pt-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-bold md:text-4xl">Library</h1>
+          <p className="mt-1 text-sm text-ink-3">
+            {visible.length === titles.length ? `${titles.length} titles` : `${visible.length} of ${titles.length} titles`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Segmented
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'grid', label: <LayoutGrid className="size-4" aria-label="Grid" /> },
+              { value: 'list', label: <List className="size-4" aria-label="List" /> },
+            ]}
+          />
+          <button className={cn('btn-ghost btn-sm py-2', selecting && 'border-accent text-accent-ink')} onClick={() => (selecting ? endSelect() : requestEdit() && setSelecting(true))}>
+            <CheckSquare className="size-4" /> {selecting ? 'Done' : 'Select'}
+          </button>
+        </div>
+      </div>
+
+      {/* toolbar */}
+      <div className="glass sticky top-0 z-30 -mx-4 mt-5 space-y-3 border-b border-line px-4 py-3 md:-mx-8 md:px-8 lg:top-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-48 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+            <input className="input pl-9" placeholder="Filter by title, genre, tag, note…" value={filter.q} onChange={(e) => set('q', e.target.value)} />
+            {filter.q && (
+              <button className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-ink-3 hover:text-ink" onClick={() => set('q', '')} aria-label="Clear">
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+          <Segmented
+            value={filter.kind}
+            onChange={(v) => set('kind', v)}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'series', label: 'Series' },
+              { value: 'movie', label: 'Movies' },
+              { value: 'anime', label: 'Anime' },
+            ]}
+          />
+          <select className="input w-auto py-2 text-xs" value={filter.sort} onChange={(e) => set('sort', e.target.value)} aria-label="Sort">
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <button className={cn('btn-ghost btn-sm py-2', activeFilters > 0 && 'border-accent text-accent-ink')} onClick={() => setShowFilters((x) => !x)}>
+            <SlidersHorizontal className="size-4" /> Filters{activeFilters ? ` · ${activeFilters}` : ''}
+          </button>
+        </div>
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+          <button className="chip" data-active={filter.status === 'all'} onClick={() => set('status', 'all')}>
+            All <span className="opacity-60">{counts.all}</span>
+          </button>
+          {counts.new > 0 && (
+            <button className="chip" data-active={filter.status === 'new'} onClick={() => set('status', 'new')}>
+              <span className="size-1.5 rounded-full bg-accent-2" /> New episodes <span className="opacity-60">{counts.new}</span>
+            </button>
+          )}
+          {STATUSES.map((s) => (
+            <button key={s} className="chip" data-active={filter.status === s} onClick={() => set('status', s)}>
+              <span className={cn('size-1.5 rounded-full', STATUS_TONE[s].dot)} /> {STATUS_LABEL[s]} <span className="opacity-60">{counts[s] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+        {showFilters && (
+          <div className="flex animate-rise flex-wrap items-center gap-3 pb-1">
+            <select className="input w-auto py-2 text-xs" value={filter.genre} onChange={(e) => set('genre', e.target.value)} aria-label="Genre">
+              <option value="">Any genre</option>
+              {genres.map((g) => (
+                <option key={g.genre} value={g.genre}>
+                  {g.genre} ({g.count})
+                </option>
+              ))}
+            </select>
+            <select className="input w-auto py-2 text-xs" value={String(filter.minRating)} onChange={(e) => set('rating', e.target.value)} aria-label="Rating">
+              <option value="0">Any rating</option>
+              <option value="5">★★★★★ only</option>
+              <option value="4">★★★★ and up</option>
+              <option value="3">★★★ and up</option>
+            </select>
+            {activeFilters > 0 && (
+              <button className="btn-quiet btn-sm" onClick={() => (set('genre', ''), set('rating', '0'))}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!visible.length ? (
+        titles.length ? (
+          <Empty icon={<Search className="size-7" />} title="Nothing matches">
+            Try a different filter, or{' '}
+            <button className="font-semibold text-accent-ink" onClick={() => openSearch(filter.q)}>
+              search the catalogue
+            </button>
+            .
+          </Empty>
+        ) : (
+          <Empty icon={<Search className="size-7" />} title="No titles yet" action={<button className="btn-primary" onClick={() => openSearch()}>Add your first title</button>} />
+        )
+      ) : view === 'grid' ? (
+        <div className="mt-6 grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 md:gap-x-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8">
+          {visible.slice(0, shown).map((t, i) => (
+            <TitleCard key={t.id} title={t} eager={i < 14} className="cv-auto" selectable={selecting} selected={selected.has(t.id)} onSelect={toggle} />
+          ))}
+        </div>
+      ) : (
+        <div className="mt-4 divide-y divide-line">
+          {visible.slice(0, shown).map((t) => (
+            <ListRow key={t.id} id={t.id} selecting={selecting} selected={selected.has(t.id)} onSelect={toggle} />
+          ))}
+        </div>
+      )}
+      <div ref={sentinel} className="h-4" />
+
+      {selecting && (
+        <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 lg:bottom-6 lg:pl-60">
+          <div className="flex animate-rise flex-wrap items-center gap-2 rounded-2xl border border-line-strong bg-surface-2/95 p-2 pl-4 shadow-2xl backdrop-blur-xl">
+            <span className="text-sm font-semibold">{selected.size} selected</span>
+            <button className="btn-quiet btn-sm" onClick={() => setSelected(new Set(visible.map((t) => t.id)))}>
+              All {visible.length}
+            </button>
+            <StatusMenu
+              onPick={(s: Status) => ids.length && bulk.mutate({ ids, action: 'status', value: s }, { onSuccess: endSelect })}
+              trigger={({ toggle }) => (
+                <button className="btn-ghost btn-sm" disabled={!ids.length} onClick={toggle}>
+                  Set status
+                </button>
+              )}
+            />
+            <button
+              className="btn-ghost btn-sm"
+              disabled={!ids.length}
+              onClick={() => {
+                const tag = prompt('Tag to add to the selected titles:')?.trim()
+                if (tag) bulk.mutate({ ids, action: 'addTag', value: tag }, { onSuccess: endSelect })
+              }}
+            >
+              <Tag className="size-3.5" /> Tag
+            </button>
+            <button
+              className="btn-ghost btn-sm text-dropped"
+              disabled={!ids.length}
+              onClick={() => confirm(`Remove ${ids.length} title(s) from your vault?`) && bulk.mutate({ ids, action: 'delete' }, { onSuccess: endSelect })}
+            >
+              <Trash2 className="size-3.5" /> Remove
+            </button>
+            <button className="icon-btn size-8" onClick={endSelect} aria-label="Cancel selection">
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ListRow({ id, selecting, selected, onSelect }: { id: string; selecting: boolean; selected: boolean; onSelect: (id: string) => void }) {
+  const { data } = useTitles()
+  const t = data?.find((x) => x.id === id)
+  if (!t) return null
+  const body = (
+    <>
+      {selecting && (
+        <input type="checkbox" readOnly checked={selected} className="size-4 accent-[var(--color-accent)]" aria-label={`Select ${t.title}`} />
+      )}
+      <Poster src={t.poster} title={t.title} kind={t.kind} size="w185" className="w-11 shrink-0" rounded="rounded-lg" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-semibold">{t.title}</span>
+          {t.hasNew && <span className="rounded-full bg-brand px-1.5 py-px text-[9px] font-bold text-white">NEW</span>}
+        </div>
+        <div className="truncate text-xs text-ink-3">
+          {[t.year, KIND_LABEL[t.kind], ...t.genres.slice(0, 2)].filter(Boolean).join(' · ')}
+        </div>
+      </div>
+      <div className="hidden w-40 sm:block">
+        {isEpisodic(t.kind) ? (
+          <>
+            <div className="mb-1 text-[11px] text-ink-3">
+              {titleSubline(t)} · {watchedCount(t)}/{totalCount(t) || '?'}
+            </div>
+            <ProgressBar value={progress(t)} />
+          </>
+        ) : null}
+      </div>
+      <div className="hidden md:block">
+        <Stars value={t.rating} readOnly size="size-3.5" />
+      </div>
+      <StatusBadge status={t.status} className="hidden shrink-0 sm:inline-flex" />
+    </>
+  )
+  const cls = 'flex items-center gap-4 rounded-xl px-2 py-2.5 text-left transition hover:bg-white/[0.03] w-full'
+  return selecting ? (
+    <button className={cn(cls, selected && 'bg-accent/10')} onClick={() => onSelect(t.id)}>
+      {body}
+    </button>
+  ) : (
+    <Link to={`/title/${t.id}`} className={cls}>
+      {body}
+    </Link>
+  )
+}

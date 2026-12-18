@@ -1,147 +1,80 @@
 # WatchVault
 
-A polished, personal entertainment tracker with AI-powered sync and personalized recommendations. Track your anime, series, and movies, and let AI tell you when new seasons or sequels drop.
+A personal tracker for anime, series and movies: what you've watched, where you are, and what to watch next. Installable as an app on phone and desktop.
 
-## Features
-- **Rotating Continue Watching**: The hero cycles through everything you're part-way through every 5 seconds, with dots to jump straight to one. Pauses on hover/focus and respects `prefers-reduced-motion`.
-- **One-Tap Progress**: A `+1 EP` button on every card advances the next unwatched season, auto-completes the title when you finish it, and offers an instant Undo.
-- **Airing Calendar**: "What's New & Upcoming" shows real air dates — *One Piece · Sunday 19:46 · EP 1176* — pulled from AniList and TVmaze, no API key needed.
-- **Installable (PWA)**: Add it to your phone's home screen; the app shell works offline. Code is served network-first, so a new deploy lands on the very next load rather than the one after.
-- **Media Library**: Track anime, series, and movies with customizable tagging and watch status.
-- **Personal Ratings**: Rate anything 1–5 stars. Ratings drive the sort, the rating filter, your average-rating stat, and the AI's taste profile. Click a star again to clear it.
-- **Season Tracking**: Granular tracking for watched episodes vs total episodes per season.
-- **Smart Deep Sync**: Checks AniList (with Jikan/Kitsu as fallbacks), TVmaze and TMDB for new seasons, episodes, air dates and runtimes, flagging anything with new content.
-- **Auto-Metadata Population**: Manually adding an item by title instantly fetches the official poster, global rating, and synopsis in the background.
-- **AI Recommendations**: Get personalized recommendations based on what you have liked and completed.
-- **Bulk Import**: Paste a plain list of titles, one per line, and every detail — type, year, genre, poster, episode counts — is looked up automatically. Or load a CSV from MyAnimeList, Trakt, IMDb or Letterboxd and map the columns. CSV export too.
-- **Bulk Editing**: Select one, many, or all visible titles and change status or remove in one go.
-- **Grouping & Filtering**: Group your vault by status, type, genre or rating; filter by any of those plus a free-text search over titles, tags and genres.
-- **Light & Dark Mode**: Toggle in the navbar; your choice is remembered.
-- **Free Metadata Fallbacks**: AniList, Kitsu, iTunes and Wikipedia fill in artwork, runtimes and air dates with no API key required, so the app keeps working when MyAnimeList is down.
-- **Batched Artwork**: Missing posters are fetched in bulk — AniList's GraphQL resolves 25 titles per request, so a 20-title backfill costs **one** API call instead of 20–60. Everything else runs 6-way concurrent, and results are cached for 30 days.
-- **Self-healing Artwork**: A lookup that fails because a source is *down* is never recorded as "this title has no artwork" — only a source that actually answered can say that. Anything still missing is retried after 7 days, and **Settings ⚙️ → Missing artwork → Fetch now** re-checks the whole vault immediately (it works on a read-only device too, since posters are never stored in the cloud).
-- **Optional Cloud Sync**: Share a read-only vault via Turso, gated behind an admin passcode for edits.
-- **Privacy-first / API Key Security**: No API keys are stored in localStorage or exposed to the frontend in production.
+## What it does
 
-## Tests
+- **Home** — a hero carousel of what you're part-way through, then rails for new episodes, ready-to-watch, airing this week, your watchlist and recently finished.
+- **One-tap progress** — `+ EP` on any card marks the next episode watched, moves the status along (plan → watching → completed) and offers Undo.
+- **Episode tracker** — per-season episode grids on each title page; tap an episode to mark it and everything before it.
+- **Calendar** — real air dates for everything you follow, in your timezone, plus what's out now and unwatched.
+- **Library** — search, filter by type, status, genre, rating and tags, sort, grid or list view, and bulk edit.
+- **Discover** — AI picks built from your star ratings, plus trending and "similar to" rails.
+- **Stats** — time watched (from real runtimes), episodes, completions per month, status and type breakdowns.
+- **Add anything** — `Ctrl K` or `/` searches your vault and the catalogue together. You can also paste a list or load a CSV from MyAnimeList, Letterboxd, IMDb or Trakt; each row is matched to the catalogue and shown for review before saving.
+- **Backup** — export or import JSON, and export CSV. A v1 backup imports as-is.
+- **Light, dark or system theme**, keyboard friendly, and works offline once loaded.
+
+## Why the artwork is reliable now
+
+v1 never stored posters. The browser re-guessed them by title on every visit against keyless APIs, and a single failed lookup was remembered as "no artwork". v2 resolves each title **on the server by its exact ID** (TMDB, AniList, TVmaze) and **stores** the poster and backdrop with the title. The client shows the image at the size it is drawn, over a generated gradient cover, so a slow or missing image never leaves a broken box. Titles are refreshed every hour in the background.
+
+## Architecture
+
+| Layer | Stack |
+|---|---|
+| Client | Vite, React 19, TypeScript, Tailwind 4, TanStack Query, React Router, PWA service worker |
+| API | Netlify Functions (TypeScript) under `/api/*`, plus an hourly scheduled sync |
+| Data | Turso (libSQL): one row per title, plus `meta` and `rate_limits` tables |
+| Catalogue | TMDB (key), AniList and TVmaze (keyless); responses memoised in the function |
+| AI | Gemini, Groq, OpenRouter or Cohere, whichever keys are set, tried in order |
+
+```
+src/        React app (routes/, components/, lib/)
+shared/     types and progress logic used by both client and functions (unit-tested)
+netlify/
+  functions/  auth, titles, transfer, catalog, sync, sync-scheduled, discover
+  lib/        db, auth, catalogue clients, refresh, AI, rate limiting
+public/     manifest, service worker, icons, security headers (_headers)
+scripts/    build guards: strict CSP check, no server secrets in the bundle
+```
+
+**Auth.** Anyone with the link can browse (set `PUBLIC_READ=false` to require the passcode for reading too). Editing needs the admin passcode, which issues a signed, HttpOnly session cookie that lasts 30 days. Login attempts are rate-limited per IP and globally.
+
+**Sync.** Seasons store `watched`, `total` and `aired`, so "new episodes" means aired and unwatched, and is flagged only when a sync actually finds more. The hourly job refreshes titles older than 20 hours, and opening the app triggers a quiet catch-up if the last sync was more than 6 hours ago.
+
+## Environment variables (Netlify)
+
+These are the same variables v1 used, so an existing site needs no changes.
+
+| Variable | |
+|---|---|
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | database |
+| `ADMIN_PASSCODE` | enables editing |
+| `TMDB_API_KEY` | movie and series metadata and artwork (strongly recommended) |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `COHERE_API_KEY` | any one enables AI picks |
+| `SESSION_SECRET` | optional; derived from the passcode when unset |
+| `PUBLIC_READ` | optional; `false` makes reading need the passcode too |
+| `AI_PROVIDER_ORDER` | optional, for example `groq,gemini` |
+
+## Moving from v1
+
+Nothing to do. The first request after deploy copies the v1 vault into the new `titles` table, and leaves the old row untouched as a fallback. The hourly sync then fills in artwork and episode data; **Settings → Sync now** does it immediately. Data still sitting in a browser's local storage from v1 can be merged from **Settings → Import**.
+
+## Local development
 
 ```bash
-npm install       # once: playwright-core + serve
-npm test          # starts a server on a free port, runs the end-to-end suite
-npm test -- --only "season"    # run matching suites only
-npm test -- --headed          # watch it run in a real window
-npm test -- --live            # allow real API calls instead of stubs
+npm install
+cp .env.example .env   # all optional locally
+npm run dev            # app and /api functions on http://localhost:5173
 ```
 
-The suite drives real Chrome and covers rendering and sort order, one-tap progress,
-season-number identity, the completion cascade, the unsaved-changes guard, keyboard
-shortcuts, filters/grouping/search, bulk actions, the airing schedule, runtime-based
-stats, read-only enforcement, the passcode prompt, corrupted-storage recovery, PWA
-installability (including that a deploy is served ahead of the cached copy while offline
-still falls back to it), artwork retry after an upstream outage, and responsive layout at
-three viewports. Metadata APIs are stubbed by
-default so runs are deterministic. Set `CHROME_PATH` if Chrome isn't in a standard place.
+With no `TURSO_DATABASE_URL`, a local SQLite file in `.data/` is used. With no passcode set, editing is open, locally only.
 
-## Quick Start (Local Development)
-
-1. **Clone the repository**
-2. **Create the environment file**
-   Create a file at `js/env.js` and paste the following, replacing with your keys:
-   ```javascript
-   export const ENV_KEYS = {
-     geminiKey: "YOUR_GEMINI_KEY",
-     groqKey: "YOUR_GROQ_KEY",
-     openrouterKey: "",
-     cohereKey: "",
-     unsplashKey: "YOUR_UNSPLASH_KEY"
-   };
-   ```
-3. **Run a local server**
-   ```bash
-   npx serve . -p 3000
-   ```
-   Open `http://localhost:3000` in your browser.
-
-## Deploying to Netlify
-
-WatchVault is built to deploy seamlessly on Netlify with serverless functions for API key security.
-
-1. Connect your GitHub repository to Netlify.
-2. Set the following **Environment Variables** in the Netlify Dashboard:
-   - `GEMINI_API_KEY` (Required for best results)
-   - `GROQ_API_KEY` (Recommended fallback)
-   - `OPENROUTER_API_KEY` (Optional fallback)
-   - `COHERE_API_KEY` (Optional fallback)
-   - `TMDB_API_KEY` (Optional, for season breakdowns and movie data)
-   - `UNSPLASH_ACCESS_KEY` (Optional, for higher-quality posters)
-   - `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `ADMIN_PASSCODE` (Optional, see Cloud Sync below)
-3. Build Settings:
-   - Build command: `npm run build-env` or `node build-env.js`
-   - Publish directory: `.` (root directory)
-
-## Cloud Sync (Turso) — optional
-
-By default WatchVault stores everything in your browser's `localStorage`. Point it at a
-[Turso](https://turso.tech) database and the vault becomes shareable: anyone can **read** it,
-but only someone with the admin passcode can **edit**.
-
-1. Create a database and token:
-   ```bash
-   turso db create watchvault
-   turso db show watchvault --url      # → TURSO_DATABASE_URL
-   turso db tokens create watchvault   # → TURSO_AUTH_TOKEN
-   ```
-2. Add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `ADMIN_PASSCODE` to your Netlify
-   environment variables. The table is created automatically on first use.
-3. Open **Settings ⚙️ → Cloud Sync** and enter the passcode to unlock editing. The passcode
-   is exchanged for a signed editor session that expires after 12 hours and lives in
-   `sessionStorage`, so closing the tab locks it again. The passcode itself is never stored.
-   Use a long random passcode: login attempts are rate-limited, and changing
-   `ADMIN_PASSCODE` signs every session out.
-
-Only text is stored — titles, statuses, seasons, ratings, tags and notes. Poster images are
-never written to the database; they're re-fetched locally from the free artwork sources, so
-rows stay small. If these variables aren't set, the cloud UI stays hidden and the app works
-exactly as before, fully local and fully editable.
-
-## Architecture & Security
-
-This project uses a **Server-Side API Proxy** pattern.
-- In **production (Netlify)**, frontend requests go to `/.netlify/functions/ai-proxy`. The Netlify serverless function securely reads environment variables and makes the actual calls to Gemini, Groq, OpenRouter, and Cohere.
-- The AI proxy implements a **cascade fallback**: it tries Gemini Flash first, then Gemini Flash Lite, then Groq 70B, Groq 8B, OpenRouter, and finally Cohere Command R.
-- In **local development only**, the app falls back to direct API calls using the keys you put in `js/env.js`. That file is gitignored.
-- Every function only answers this site's own origins, is rate-limited per IP, and caps request sizes. The TMDB proxy only allows the six lookups the app makes, with numeric ids, so it can't be used as a general TMDB proxy on your key. Security headers (CSP without inline script, `X-Frame-Options`, `nosniff`, …) are set in `netlify.toml`.
-- `build-env.js` deliberately writes an **empty** `js/env.js` during the Netlify build. `js/env.js` is served to the browser, so any key written there would be readable by every visitor. Real keys stay in the Netlify environment and are only read server-side by the proxy functions. The browser never falls back to direct keyed calls in production.
-
-## Getting the AI working
-
-The app tries several providers in order and uses the first that answers. If you see
-"AI unavailable", check the Netlify **function logs** — the proxy names the exact failure
-for each provider.
-
-Common causes:
-- **Gemini 403** — the key is invalid, restricted, or belongs to a project without the
-  *Generative Language API* enabled. Create a fresh key at
-  [aistudio.google.com/apikey](https://aistudio.google.com/apikey), choose a project, and
-  leave the key unrestricted while testing. Paste it into `GEMINI_API_KEY` and redeploy
-  (env-var changes need a redeploy to reach the functions).
-- **Groq 429** — free-tier rate limit. It clears on its own after a minute.
-- **404 from a provider** — that model was retired. Model IDs move around on free tiers.
-
-To try a different provider first, set `AI_PROVIDER_ORDER` in Netlify, e.g.:
-
-```
-AI_PROVIDER_ORDER = groq,gemini,cohere,openrouter
+```bash
+npm test               # unit tests (vitest)
+npm run typecheck
+npm run build          # tests + typecheck + build + CSP and bundle-secret checks
 ```
 
-Providers with no key configured are skipped instantly rather than timing out, so you can
-run with a single key. Groq is usually the fastest free option; Gemini has the most
-generous free quota.
-
-## Free API Keys
-You can run this project completely for free by getting keys here:
-- [Google Gemini API](https://aistudio.google.com/apikey)
-- [Groq API](https://console.groq.com/keys)
-- [OpenRouter API](https://openrouter.ai/keys)
-- [Cohere API](https://dashboard.cohere.com/api-keys)
-- [Unsplash API](https://unsplash.com/developers)
+On Windows, run these from PowerShell rather than Git Bash: a lower-case drive letter in Git Bash makes vitest load React twice.

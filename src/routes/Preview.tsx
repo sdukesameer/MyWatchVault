@@ -1,0 +1,71 @@
+import { Navigate, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { CalendarClock, Loader2 } from 'lucide-react'
+import type { Candidate, Kind } from '@shared/types'
+import { toKind } from '@shared/normalize'
+import { AddButton, useOwned } from '@/components/Cards'
+import { Poster } from '@/components/Poster'
+import { api } from '@/lib/api'
+import { countdown, plural, relativeDay } from '@/lib/format'
+import { Header, MetaRow, SimilarRail } from './TitlePage'
+
+/** A catalogue title you don't track yet: everything about it, and Add. */
+export default function Preview() {
+  const [p] = useSearchParams()
+  const num = (k: string) => (p.get(k) ? Number(p.get(k)) : null)
+  const type = p.get('tmdbType')
+  const ref = {
+    tmdbId: num('tmdbId'),
+    tmdbType: type === 'tv' || type === 'movie' ? type : null,
+    anilistId: num('anilistId'),
+    tvmazeId: num('tvmazeId'),
+    kind: toKind(p.get('kind')) as Kind,
+  } as const
+  const owned = useOwned()({ ...ref, title: p.get('title') ?? '' })
+  const q = useQuery({ queryKey: ['details', ref], queryFn: () => api.details(ref), staleTime: 15 * 60_000, enabled: !owned })
+
+  if (owned) return <Navigate to={`/title/${owned.id}`} replace />
+  if (q.isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-ink-3" />
+      </div>
+    )
+  }
+  if (!q.data) return <div className="p-10 text-center text-ink-3">Couldn't load that title — the catalogue may be unreachable.</div>
+
+  const d = q.data
+  const candidate: Candidate = d
+  const episodes = d.seasons.reduce((n, s) => n + s.total, 0)
+
+  return (
+    <div className="pb-8">
+      <Header art={d} poster={<Poster src={d.poster} title={d.title} kind={d.kind} size="w500" eager className="shadow-2xl shadow-black/60 ring-1 ring-white/10" />}>
+        <h1 className="font-display text-3xl leading-tight font-bold text-balance md:text-5xl">{d.title}</h1>
+        <MetaRow c={d} runtime={d.runtime} airStatus={d.airStatus} />
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <AddButton candidate={candidate} />
+          {d.seasons.length > 0 && (
+            <span className="text-sm text-ink-2">
+              {plural(d.seasons.length, 'season')}
+              {episodes ? ` · ${plural(episodes, 'episode')}` : ''}
+            </span>
+          )}
+        </div>
+        {d.nextEpisode && (
+          <div className="mt-4 inline-flex items-center gap-2 text-sm text-ink-2">
+            <CalendarClock className="size-4 text-accent-ink" />
+            {d.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${d.nextEpisode.number}`} {relativeDay(d.nextEpisode.airingAt).toLowerCase()} ({countdown(d.nextEpisode.airingAt)})
+          </div>
+        )}
+      </Header>
+      {d.overview && (
+        <section className="mt-10 px-4 md:px-8">
+          <h2 className="section-title mb-2">Overview</h2>
+          <p className="max-w-3xl leading-relaxed whitespace-pre-line text-ink-2">{d.overview}</p>
+        </section>
+      )}
+      <SimilarRail c={d} />
+    </div>
+  )
+}
