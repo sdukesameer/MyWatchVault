@@ -1,4 +1,9 @@
-js/env.js
 node_modules/
-.DS_Store
+dist/
+.data/
+.env
+.env.*
+!.env.example
 .netlify/
+.DS_Store
+*.log

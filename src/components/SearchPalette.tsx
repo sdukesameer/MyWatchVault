@@ -1,0 +1,277 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CornerDownLeft, KeyRound, Loader2, Plus, Search, Star, WifiOff } from 'lucide-react'
+import type { Candidate, Kind } from '@shared/types'
+import { KINDS } from '@shared/types'
+import { titleKey } from '@shared/progress'
+import { api, ApiError } from '@/lib/api'
+import { KIND_LABEL } from '@/lib/format'
+import { useAddTitle, useEditor, useTitles } from '@/lib/queries'
+import { Poster } from './Poster'
+import { previewPath, titleSubline, useOwned } from './Cards'
+import { useUnlock } from './Unlock'
+import { Sheet, StatusBadge } from './ui'
+import { cn } from '@/lib/cn'
+
+const Ctx = createContext<(q?: string) => void>(() => {})
+export const useSearchPalette = () => useContext(Ctx)
+
+export function SearchProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const [initial, setInitial] = useState('')
+  const show = useCallback((q = '') => {
+    setInitial(q)
+    setOpen(true)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName)
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
+        e.preventDefault()
+        show()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [show])
+
+  return (
+    <Ctx.Provider value={show}>
+      {children}
+      <Sheet open={open} onClose={() => setOpen(false)} wide>
+        {open && <Palette initial={initial} close={() => setOpen(false)} />}
+      </Sheet>
+    </Ctx.Provider>
+  )
+}
+
+type Row = { type: 'owned'; id: string } | { type: 'candidate'; c: Candidate } | { type: 'manual' }
+
+function Palette({ initial, close }: { initial: string; close: () => void }) {
+  const [q, setQ] = useState(initial)
+  const [results, setResults] = useState<Candidate[]>([])
+  const [state, setState] = useState<'idle' | 'loading' | 'error' | 'locked'>('idle')
+  const [errorText, setErrorText] = useState('')
+  const [cursor, setCursor] = useState(0)
+  const [manualKind, setManualKind] = useState<Kind>('series')
+  const editor = useEditor()
+  const { openUnlock, requestEdit } = useUnlock()
+  const { data: titles = [] } = useTitles()
+  const owned = useOwned()
+  const navigate = useNavigate()
+  const add = useAddTitle()
+  const listRef = useRef<HTMLDivElement>(null)
+
+  const query = q.trim()
+  const mine = useMemo(() => {
+    if (query.length < 1) return []
+    const k = titleKey(query)
+    return titles.filter((t) => titleKey(t.title).includes(k)).slice(0, 5)
+  }, [query, titles])
+
+  useEffect(() => {
+    if (query.length < 2) {
+      setResults([])
+      setState('idle')
+      return
+    }
+    if (!editor) {
+      setState('locked')
+      return
+    }
+    const ctl = new AbortController()
+    setState('loading')
+    const timer = setTimeout(async () => {
+      try {
+        const r = await api.search(query, ctl.signal)
+        setResults(r)
+        setState('idle')
+        setCursor(0)
+      } catch (err) {
+        if (ctl.signal.aborted) return
+        setErrorText(err instanceof ApiError ? err.message : 'Search failed')
+        setState('error')
+      }
+    }, 280)
+    return () => {
+      clearTimeout(timer)
+      ctl.abort()
+    }
+  }, [query, editor])
+
+  const fresh = results.filter((c) => !owned(c))
+  const rows: Row[] = [
+    ...mine.map((t) => ({ type: 'owned' as const, id: t.id })),
+    ...fresh.map((c) => ({ type: 'candidate' as const, c })),
+    ...(query.length >= 2 && editor && state === 'idle' ? [{ type: 'manual' as const }] : []),
+  ]
+
+  const activate = (row: Row | undefined) => {
+    if (!row) return
+    if (row.type === 'owned') navigate(`/title/${row.id}`)
+    else if (row.type === 'candidate') navigate(previewPath(row.c))
+    else {
+      if (!requestEdit()) return
+      add.mutate({ candidate: { title: query, kind: manualKind }, status: 'plan-to-watch' }, { onSuccess: (t) => navigate(`/title/${t.id}`) })
+    }
+    close()
+  }
+
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-row="${cursor}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [cursor])
+
+  let i = -1
+  return (
+    <div className="flex max-h-[85dvh] flex-col">
+      <div className="flex items-center gap-3 border-b border-line px-5 py-4">
+        <Search className="size-5 shrink-0 text-ink-3" />
+        <input
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              setCursor((c) => Math.min(rows.length - 1, c + 1))
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              setCursor((c) => Math.max(0, c - 1))
+            } else if (e.key === 'Enter') activate(rows[cursor])
+          }}
+          placeholder="Search movies, series, anime…"
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-3"
+          aria-label="Search"
+        />
+        {state === 'loading' && <Loader2 className="size-4 animate-spin text-ink-3" />}
+        <kbd className="hidden rounded-md border border-line px-1.5 py-0.5 text-[10px] text-ink-3 md:block">ESC</kbd>
+      </div>
+
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-2">
+        {query.length < 2 && !mine.length && (
+          <div className="px-4 py-10 text-center text-sm text-ink-3">
+            Find anything to add — or jump to a title already in your vault.
+            <div className="mt-2 text-xs">
+              Tip: press <kbd className="rounded border border-line px-1">/</kbd> or <kbd className="rounded border border-line px-1">Ctrl K</kbd> anywhere.
+            </div>
+          </div>
+        )}
+
+        {mine.length > 0 && <div className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">In your vault</div>}
+        {mine.map((t) => {
+          i++
+          const idx = i
+          return (
+            <button
+              key={t.id}
+              data-row={idx}
+              onMouseEnter={() => setCursor(idx)}
+              onClick={() => activate(rows[idx])}
+              className={cn('flex w-full items-center gap-3 rounded-xl p-2 text-left', cursor === idx && 'bg-white/5')}
+            >
+              <Poster src={t.poster} title={t.title} kind={t.kind} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold">{t.title}</div>
+                <div className="truncate text-xs text-ink-3">{titleSubline(t)}</div>
+              </div>
+              <StatusBadge status={t.status} />
+            </button>
+          )
+        })}
+
+        {state === 'locked' && (
+          <button onClick={() => (close(), openUnlock())} className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl border border-dashed border-line-strong p-4 text-left text-sm text-ink-2 hover:bg-white/5">
+            <KeyRound className="size-4 text-accent-ink" /> Unlock editing to search the catalogue and add titles.
+          </button>
+        )}
+        {state === 'error' && (
+          <div className="flex items-center gap-3 p-4 text-sm text-dropped">
+            <WifiOff className="size-4" /> {errorText}
+          </div>
+        )}
+        {state === 'loading' && !results.length && (
+          <div className="space-y-2 p-2">
+            {[0, 1, 2].map((k) => (
+              <div key={k} className="flex items-center gap-3">
+                <div className="skeleton h-15 w-10 rounded-lg" />
+                <div className="flex-1 space-y-2">
+                  <div className="skeleton h-3 w-1/2 rounded" />
+                  <div className="skeleton h-2.5 w-1/4 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {fresh.length > 0 && <div className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">Add to your vault</div>}
+        {fresh.map((c) => {
+          i++
+          const idx = i
+          return (
+            <div
+              key={`${c.source}-${c.tmdbType}-${c.tmdbId}-${c.anilistId}-${c.tvmazeId}`}
+              data-row={idx}
+              onMouseEnter={() => setCursor(idx)}
+              className={cn('flex items-center gap-3 rounded-xl p-2', cursor === idx && 'bg-white/5')}
+            >
+              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => activate(rows[idx])}>
+                <Poster src={c.poster} title={c.title} kind={c.kind} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">{c.title}</div>
+                  <div className="flex items-center gap-2 truncate text-xs text-ink-3">
+                    <span>{[c.year, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</span>
+                    {c.score && (
+                      <span className="flex items-center gap-0.5">
+                        <Star className="size-3 fill-star text-star" /> {c.score.toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+              <button
+                className="btn-ghost btn-sm shrink-0"
+                disabled={add.isPending}
+                onClick={() => requestEdit() && add.mutate({ candidate: c, status: 'plan-to-watch' })}
+                title="Add to Plan to watch"
+              >
+                <Plus className="size-3.5" /> Watchlist
+              </button>
+              <button
+                className="btn-primary btn-sm hidden shrink-0 sm:inline-flex"
+                disabled={add.isPending}
+                onClick={() => requestEdit() && add.mutate({ candidate: c, status: 'watching' })}
+                title="Add as Watching"
+              >
+                Watching
+              </button>
+            </div>
+          )
+        })}
+
+        {rows.some((r) => r.type === 'manual') &&
+          (() => {
+            i++
+            const idx = i
+            return (
+              <div data-row={idx} onMouseEnter={() => setCursor(idx)} className={cn('mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line p-3', cursor === idx && 'bg-white/5')}>
+                <span className="min-w-0 flex-1 truncate text-sm text-ink-2">
+                  Not listed? Add “<span className="font-semibold text-ink">{query}</span>” as
+                </span>
+                <select className="input w-auto py-1.5 text-xs" value={manualKind} onChange={(e) => setManualKind(e.target.value as Kind)}>
+                  {KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <button className="btn-ghost btn-sm" onClick={() => activate({ type: 'manual' })}>
+                  <CornerDownLeft className="size-3.5" /> Add
+                </button>
+              </div>
+            )
+          })()}
+      </div>
+    </div>
+  )
+}
