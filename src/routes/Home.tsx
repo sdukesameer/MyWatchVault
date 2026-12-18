@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, Info, LibraryBig, Plus, Search, Sparkles, Upload } from 'lucide-react'
 import type { Title } from '@shared/types'
-import { episodeLabel, isEpisodic, nextUp, progress, watchedCount, totalCount } from '@shared/progress'
+import { episodeLabel, isEpisodic, nextUp, progress, seasonTag, watchedCount, totalCount } from '@shared/progress'
 import { Backdrop, Poster } from '@/components/Poster'
 import { TitleCard } from '@/components/Cards'
 import { useSearchPalette } from '@/components/SearchPalette'
@@ -133,7 +133,7 @@ function AiringStrip({ items }: { items: Title[] }) {
               </div>
               <div className="truncate text-sm font-semibold">{t.title}</div>
               <div className="truncate text-xs text-ink-3">
-                {ne.name === 'Release' ? 'Release day' : `${ne.season ? `S${ne.season} · ` : ''}E${ne.number}`} · {countdown(ne.airingAt)}
+                {ne.name === 'Release' ? 'Release day' : `${ne.season ? `${seasonTag(ne.season)} · ` : ''}E${ne.number}`} · {countdown(ne.airingAt)}
               </div>
             </div>
           </Link>

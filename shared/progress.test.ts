@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Title } from './types.ts'
 import { toTitle, titlesFromBackup, toScore, toGenres } from './normalize.ts'
-import { applyStatus, bumpEpisode, markAllWatched, mergeSeasons, nextUp, progress, setWatched, titleKey, unwatchedAired } from './progress.ts'
+import { applyStatus, bumpEpisode, episodeLabel, markAllWatched, mergeSeasons, nextUp, progress, setWatched, titleKey, unwatchedAired } from './progress.ts'
 
 const NOW = '2026-12-18T10:00:00.000Z'
 
@@ -154,5 +154,17 @@ describe('normalize (v1 data)', () => {
 
   it('titleKey ignores case, accents and punctuation', () => {
     expect(titleKey('Pokémon: The Movie!')).toBe(titleKey('pokemon the movie'))
+  })
+})
+
+describe('episodeLabel', () => {
+  it('names single-season shows by episode only', () => {
+    expect(episodeLabel({ season: 1, episode: 3, seasonCount: 1 })).toBe('Episode 3')
+  })
+  it('prefixes the season for multi-season shows', () => {
+    expect(episodeLabel({ season: 2, episode: 5, seasonCount: 3 })).toBe('S2 · E5')
+  })
+  it('shows a year-numbered season as the year', () => {
+    expect(episodeLabel({ season: 2004, episode: 1, seasonCount: 20 })).toBe('2004 · E1')
   })
 })
