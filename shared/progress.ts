@@ -45,8 +45,11 @@ export function nextUp(t: Pick<Title, 'seasons' | 'kind'>): { season: number; ep
   return null
 }
 
+/** "S2", or the year itself for catalogues that number seasons by year (Bleach's "2004"). */
+export const seasonTag = (season: number) => (season >= 1900 ? String(season) : `S${season}`)
+
 export const episodeLabel = (n: { season: number; episode: number; seasonCount: number }) =>
-  n.seasonCount > 1 || n.season > 1 ? `S${n.season} · E${n.episode}` : `Episode ${n.episode}`
+  n.seasonCount > 1 || n.season > 1 ? `${seasonTag(n.season)} · E${n.episode}` : `Episode ${n.episode}`
 
 /** True when every known episode is watched and the show has finished airing. */
 function everythingWatched(seasons: Season[]): boolean {
