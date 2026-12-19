@@ -178,3 +178,13 @@
 @utility section-title {
   @apply font-display text-lg font-semibold tracking-tight md:text-xl;
 }
+
+/* iOS Safari zooms the page into any field under 16px when it's tapped. Outside
+   the layers on purpose, so it beats the text-sm / text-xs utilities. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

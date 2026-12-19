@@ -12,7 +12,7 @@ import { MenuItem, Popover, ProgressBar, Rail, Sheet, StatusMenu, Stars } from '
 import { useToast } from '@/components/Toast'
 import { useTitleActions } from '@/lib/actions'
 import { ApiError, api } from '@/lib/api'
-import { KIND_LABEL, STATUS_LABEL, STATUS_TONE, countdown, plural, relativeDay, timeOf } from '@/lib/format'
+import { KIND_LABEL, STATUS_LABEL, STATUS_TONE, airTime, countdown, plural, relativeDay } from '@/lib/format'
 import { useDeleteTitle, useEditor, useRematch, useTitle } from '@/lib/queries'
 import { minutesWatched } from '@/lib/select'
 import { useSync } from '@/lib/sync'
@@ -457,7 +457,7 @@ export default function TitlePage() {
               </div>
               <div className="px-4 py-3 text-sm">
                 <div className="font-semibold">
-                  {relativeDay(ne.airingAt)} · {timeOf(ne.airingAt)}
+                  {relativeDay(ne.airingAt)} · {airTime(ne)}
                 </div>
                 {ne.name !== 'Release' && (
                   <div className="text-ink-3">

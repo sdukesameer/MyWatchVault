@@ -26,15 +26,25 @@ const DEVICE_DAYS = 365
 // scrypt, not a fast hash: guesses against a stolen cookie cost real work each.
 const derive = (value: string) => scryptSync(value, 'watchvault-passcode-v1', 32)
 
-let cachedKey: { from: string; key: Uint8Array } | null = null
-function signingKey(): Uint8Array {
+let cachedBase: { from: string; base: Buffer } | null = null
+/** The server's root secret: SESSION_SECRET, or one derived from the passcode. Null when neither is set. */
+export function secretBase(): Buffer | null {
   const from = env.sessionSecret || env.adminPasscode
-  if (!from) throw new HttpError(503, 'not_configured', 'No ADMIN_PASSCODE is configured.')
-  if (cachedKey?.from !== from) {
-    const base = env.sessionSecret ? Buffer.from(env.sessionSecret) : derive(env.adminPasscode)
-    cachedKey = { from, key: new Uint8Array(createHmac('sha256', base).update('watchvault-session-v2').digest()) }
-  }
-  return cachedKey.key
+  if (!from) return null
+  if (cachedBase?.from !== from) cachedBase = { from, base: env.sessionSecret ? Buffer.from(env.sessionSecret) : derive(env.adminPasscode) }
+  return cachedBase.base
+}
+
+/** A key for one purpose, derived from the root secret (HMAC keeps purposes apart). */
+export function derivedKey(purpose: string): Buffer | null {
+  const base = secretBase()
+  return base ? createHmac('sha256', base).update(purpose).digest() : null
+}
+
+function signingKey(): Uint8Array {
+  const key = derivedKey('watchvault-session-v2')
+  if (!key) throw new HttpError(503, 'not_configured', 'No ADMIN_PASSCODE is configured.')
+  return new Uint8Array(key)
 }
 
 export function passcodeMatches(supplied: unknown): boolean {

@@ -6,7 +6,7 @@ import { episodeLabel, nextUp, seasonTag, unwatchedAired } from '@shared/progres
 import { Poster } from '@/components/Poster'
 import { Empty, Segmented } from '@/components/ui'
 import { useTitleActions } from '@/lib/actions'
-import { countdown, relativeDay, timeOf } from '@/lib/format'
+import { airTime, countdown, relativeDay } from '@/lib/format'
 import { useTitles } from '@/lib/queries'
 import { airing, availableNow } from '@/lib/select'
 import { cn } from '@/lib/cn'
@@ -169,7 +169,7 @@ function UpcomingRow({ t }: { t: Title }) {
         </div>
       </div>
       <div className="shrink-0 text-right">
-        <div className="text-sm font-semibold whitespace-nowrap tabular-nums">{release ? 'All day' : timeOf(ne.airingAt)}</div>
+        <div className="text-sm font-semibold whitespace-nowrap tabular-nums">{release ? 'All day' : airTime(ne)}</div>
         <div className="text-[11px] whitespace-nowrap text-ink-3">{countdown(ne.airingAt)}</div>
       </div>
     </Link>

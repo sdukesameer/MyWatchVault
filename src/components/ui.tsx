@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight, Star, X } from 'lucide-react'
 import type { Status } from '@shared/types'
@@ -63,6 +63,30 @@ export function Popover({
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  // Keep the menu on screen: shift it sideways if it spills over an edge, and
+  // open it upwards when there's no room below (the phone tab bar included).
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!open || !el) return
+    el.style.translate = ''
+    el.classList.remove('bottom-full', 'mb-2')
+    el.classList.add('mt-2')
+    const r = el.getBoundingClientRect()
+    const vw = document.documentElement.clientWidth
+    const margin = 8
+    let dx = 0
+    if (r.left < margin) dx = margin - r.left
+    else if (r.right > vw - margin) dx = vw - margin - r.right
+    if (dx) el.style.translate = `${dx}px 0`
+    const tabBar = window.matchMedia('(min-width: 1024px)').matches ? 0 : 88
+    const below = window.innerHeight - tabBar - r.bottom
+    const trigger = ref.current?.getBoundingClientRect()
+    if (below < 0 && trigger && trigger.top > r.height + margin) {
+      el.classList.remove('mt-2')
+      el.classList.add('bottom-full', 'mb-2')
+    }
+  }, [open])
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
@@ -79,8 +103,9 @@ export function Popover({
       {trigger({ open, toggle: () => setOpen((o) => !o) })}
       {open && (
         <div
+          ref={panel}
           className={cn(
-            'absolute z-50 mt-2 min-w-48 animate-rise rounded-2xl border border-line-strong bg-surface-2/95 p-1.5 shadow-2xl shadow-black/40 backdrop-blur-xl',
+            'absolute z-50 mt-2 max-w-[calc(100vw-1rem)] min-w-48 animate-rise rounded-2xl border border-line-strong bg-surface-2/95 p-1.5 shadow-2xl shadow-black/40 backdrop-blur-xl',
             align === 'right' ? 'right-0' : 'left-0',
             className,
           )}

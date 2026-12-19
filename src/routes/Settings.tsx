@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Download, FileJson, FileSpreadsheet, History, KeyRound, ListPlus, Loader2, Lock, Moon, RefreshCw, Sun, SunMoon, Upload, X } from 'lucide-react'
-import type { Candidate, Status, Title } from '@shared/types'
+import { Bell, BellOff, Check, Download, FileJson, FileSpreadsheet, History, KeyRound, ListPlus, Loader2, Lock, Moon, RefreshCw, Send, Share, Sun, SunMoon, Upload, X } from 'lucide-react'
+import type { Candidate, PushPrefs, Status, Title } from '@shared/types'
 import { STATUSES } from '@shared/types'
 import { Poster } from '@/components/Poster'
 import { useToast } from '@/components/Toast'
@@ -14,6 +14,7 @@ import { KIND_LABEL, STATUS_LABEL, ago } from '@/lib/format'
 import { keys, useSession, useSyncStatus, useTitles } from '@/lib/queries'
 import { useSync } from '@/lib/sync'
 import { useTheme } from '@/lib/theme'
+import { currentSubscription, disablePush, enablePush, pushSupport, savedPrefs, updatePush } from '@/lib/push'
 import { cn } from '@/lib/cn'
 
 function Section({ id, icon, title, desc, children }: { id?: string; icon: ReactNode; title: string; desc?: string; children: ReactNode }) {
@@ -36,6 +37,155 @@ function download(name: string, text: string, type: string) {
   const a = Object.assign(document.createElement('a'), { href: url, download: name })
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+const LEAD_OPTIONS: { value: string; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: '0', label: 'On air' },
+  { value: '15', label: '15 min before' },
+  { value: '60', label: '1 h before' },
+]
+
+function Notifications() {
+  const toast = useToast()
+  const support = useMemo(pushSupport, [])
+  const [sub, setSub] = useState<PushSubscription | null>(null)
+  const [checked, setChecked] = useState(false)
+  const [prefs, setPrefs] = useState<PushPrefs>(savedPrefs)
+  const [busy, setBusy] = useState<'' | 'on' | 'off' | 'test' | 'save'>('')
+  const blocked = support === 'ok' && Notification.permission === 'denied'
+
+  useEffect(() => {
+    void currentSubscription().then((s) => {
+      setSub(s)
+      setChecked(true)
+    })
+  }, [])
+
+  const fail = (err: unknown) => toast(err instanceof Error ? err.message : 'Something went wrong', { tone: 'error' })
+
+  async function turnOn() {
+    setBusy('on')
+    try {
+      setSub(await enablePush(prefs))
+      toast('Notifications are on for this device', { tone: 'success' })
+    } catch (err) {
+      fail(err)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function save(next: PushPrefs) {
+    setPrefs(next)
+    if (!sub) return
+    setBusy('save')
+    try {
+      await updatePush(sub, next)
+    } catch (err) {
+      fail(err)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  if (support === 'needs-install') {
+    return (
+      <div className="space-y-2 text-sm text-ink-2">
+        <p>On iPhone, notifications work once WatchVault is on your Home Screen:</p>
+        <ol className="list-decimal space-y-1 pl-5 text-ink-3">
+          <li>
+            Tap <Share className="inline size-4 align-text-bottom" /> Share in Safari, then <span className="text-ink-2">Add to Home Screen</span>.
+          </li>
+          <li>Open WatchVault from the Home Screen, unlock, and come back here.</li>
+        </ol>
+      </div>
+    )
+  }
+  if (support === 'unsupported') return <p className="text-sm text-ink-3">This browser can't show web notifications.</p>
+  if (blocked) {
+    return <p className="text-sm text-ink-3">Notifications are blocked. On iPhone: Settings → Notifications → WatchVault → Allow Notifications. Then reopen the app.</p>
+  }
+  if (!checked) return <Loader2 className="size-4 animate-spin text-ink-3" />
+
+  if (!sub) {
+    return (
+      <button className="btn-primary" disabled={!!busy} onClick={() => void turnOn()}>
+        {busy === 'on' ? <Loader2 className="size-4 animate-spin" /> : <Bell className="size-4" />} Turn on notifications
+      </button>
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <div className="label mb-2">When an episode airs</div>
+        <Segmented
+          value={prefs.lead === null ? 'off' : String(prefs.lead)}
+          onChange={(v) => void save({ ...prefs, lead: v === 'off' ? null : Number(v) })}
+          options={LEAD_OPTIONS}
+        />
+        <p className="mt-1.5 text-xs text-ink-3">Shows that only have an air date, not a time, appear in the daily summary instead.</p>
+      </div>
+      <div>
+        <div className="label mb-2">Daily summary of what airs today</div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            value={prefs.digest ? 'on' : 'off'}
+            onChange={(v) => void save({ ...prefs, digest: v === 'on' ? (prefs.digest ?? '09:00') : null })}
+            options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]}
+          />
+          {prefs.digest && (
+            <input
+              type="time"
+              className="input w-32"
+              aria-label="Summary time"
+              defaultValue={prefs.digest}
+              onBlur={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && e.target.value !== prefs.digest && void save({ ...prefs, digest: e.target.value })}
+            />
+          )}
+        </div>
+        <p className="mt-1.5 text-xs text-ink-3">At your local time ({prefs.tz.replace(/_/g, ' ')}). Skipped on days with nothing airing.</p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <button
+          className="btn-ghost"
+          disabled={!!busy}
+          onClick={async () => {
+            setBusy('test')
+            try {
+              await api.pushTest(sub.endpoint)
+              toast('Test sent — it should arrive in a few seconds', { tone: 'success' })
+            } catch (err) {
+              fail(err)
+            } finally {
+              setBusy('')
+            }
+          }}
+        >
+          {busy === 'test' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Send a test
+        </button>
+        <button
+          className="btn-quiet"
+          disabled={!!busy}
+          onClick={async () => {
+            setBusy('off')
+            try {
+              await disablePush(sub)
+              setSub(null)
+              toast('Notifications are off for this device')
+            } catch (err) {
+              fail(err)
+            } finally {
+              setBusy('')
+            }
+          }}
+        >
+          <BellOff className="size-4" /> Turn off
+        </button>
+      </div>
+    </div>
+  )
 }
 
 type Matched = ImportRow & { match: Candidate | null | 'pending'; include: boolean }
@@ -336,6 +486,10 @@ export default function Settings() {
         ) : (
           <p className="text-sm text-ink-3">No passcode is configured, so this vault is read-only. Add an admin passcode in Netlify’s environment variables to enable editing.</p>
         )}
+      </Section>
+
+      <Section id="notifications" icon={<Bell className="size-4" />} title="Notifications" desc="Get a notification on this device when an episode you follow airs.">
+        {editor ? <Notifications /> : <p className="text-sm text-ink-3">Unlock editing to turn on notifications.</p>}
       </Section>
 
       <Section icon={<RefreshCw className="size-4" />} title="Sync" desc="New seasons, episode counts, air dates and artwork are refreshed every hour on the server. You can also sync now.">
