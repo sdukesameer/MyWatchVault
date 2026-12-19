@@ -30,7 +30,10 @@ describe('subscription checks', () => {
   })
 
   it('accepts only well-formed keys', () => {
-    expect(push.isPushKeys({ p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' })).toBe(true)
+    // Shaped like real keys (a 65-byte point, a 16-byte secret), generated so no key-like text is committed.
+    const p256dh = Buffer.alloc(65, 4).toString('base64url')
+    const auth = Buffer.alloc(16, 7).toString('base64url')
+    expect(push.isPushKeys({ p256dh, auth })).toBe(true)
     expect(push.isPushKeys({ p256dh: '<script>', auth: 'x' })).toBe(false)
     expect(push.isPushKeys(null)).toBe(false)
   })
