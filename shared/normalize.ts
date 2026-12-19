@@ -79,7 +79,7 @@ export function toNextEpisode(v: unknown): NextEpisode | null {
   const airingAt = posInt(r.airingAt)
   const number = posInt(r.number)
   if (!airingAt || !number) return null
-  return { airingAt, number, season: posInt(r.season), name: str(r.name, 200) || null }
+  return { airingAt, number, season: posInt(r.season), name: str(r.name, 200) || null, ...(r.dateOnly === true ? { dateOnly: true } : {}) }
 }
 
 /** "8.4 ★", 8.4, "84" (out of 100) → 8.4 */

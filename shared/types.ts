@@ -27,6 +27,18 @@ export interface NextEpisode {
   number: number
   season?: number | null
   name?: string | null
+  /** Only the day is known (TMDB dates, film releases); the clock time is a placeholder. */
+  dateOnly?: boolean
+}
+
+/** One device's notification settings. */
+export interface PushPrefs {
+  /** Minutes before an episode airs to send an alert; null turns alerts off. */
+  lead: number | null
+  /** Local "HH:MM" for a summary of the day's episodes; null turns it off. */
+  digest: string | null
+  /** The device's IANA timezone, so the summary arrives at local time. */
+  tz: string
 }
 
 export interface Title {

@@ -3,6 +3,7 @@ import type {
   Details,
   DiscoverState,
   Kind,
+  PushPrefs,
   Session,
   Status,
   SyncReport,
@@ -92,6 +93,11 @@ export const api = {
   syncStatus: () => request<SyncStatus>('/api/sync'),
   sync: (ids?: string[]) => request<SyncReport>('/api/sync', { method: 'POST', json: { ids } }),
   clearNews: () => request<{ ok: true }>('/api/sync', { method: 'POST', json: { clearNews: true } }),
+
+  pushKey: () => request<{ publicKey: string }>('/api/push/key'),
+  pushSubscribe: (subscription: PushSubscriptionJSON, prefs: PushPrefs) => request<{ ok: true }>('/api/push/subscribe', { method: 'POST', json: { subscription, prefs } }),
+  pushUnsubscribe: (endpoint: string) => request<{ ok: true }>('/api/push/unsubscribe', { method: 'POST', json: { endpoint } }),
+  pushTest: (endpoint: string) => request<{ ok: true }>('/api/push/test', { method: 'POST', json: { endpoint } }),
 
   discover: () => request<DiscoverState>('/api/discover'),
   generatePicks: (focus: string) => request<DiscoverState>('/api/discover', { method: 'POST', json: { focus } }),

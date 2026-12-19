@@ -13,6 +13,7 @@ A personal tracker for anime, series and movies: what you've watched, where you 
 - **Stats** — time watched (from real runtimes), episodes, completions per month, status and type breakdowns.
 - **Add anything** — `Ctrl K` or `/` searches your vault and the catalogue together. You can also paste a list or load a CSV from MyAnimeList, Letterboxd, IMDb or Trakt; each row is matched to the catalogue and shown for review before saving.
 - **Backup** — export or import JSON, and export CSV. A v1 backup imports as-is.
+- **Notifications** — an alert when an episode you follow airs (or 15 min / 1 h before), and an optional daily summary at a time you pick. On iPhone, add the app to the Home Screen first (iOS 16.4+), then turn them on in **Settings → Notifications**.
 - **Light, dark or system theme**, keyboard friendly, and works offline once loaded.
 
 ## Why the artwork is reliable now
@@ -40,6 +41,8 @@ scripts/    build guards: strict CSP check, no server secrets in the bundle
 ```
 
 **Auth.** Anyone with the link can browse (set `PUBLIC_READ=false` to require the passcode for reading too). Editing needs the admin passcode, which issues a signed, HttpOnly session cookie that lasts 30 days. Login attempts are rate-limited per IP and globally.
+
+**Notifications.** Web Push, sent by a scheduled function every 10 minutes. The VAPID keys are derived from `SESSION_SECRET` (or the passcode), so there is nothing extra to configure; changing `SESSION_SECRET` means turning notifications on again on each device. Shows that only have an air date, not a time, go in the daily summary rather than a timed alert.
 
 **Sync.** Seasons store `watched`, `total` and `aired`, so "new episodes" means aired and unwatched, and is flagged only when a sync actually finds more. The hourly job refreshes titles older than 20 hours, and opening the app triggers a quiet catch-up if the last sync was more than 6 hours ago.
 

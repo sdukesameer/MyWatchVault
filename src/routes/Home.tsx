@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, Info, LibraryBig, Plus, Search, Sparkles, Upload } from 'lucide-react'
 import type { Title } from '@shared/types'
@@ -8,7 +8,7 @@ import { TitleCard } from '@/components/Cards'
 import { useSearchPalette } from '@/components/SearchPalette'
 import { Empty, ProgressBar, Rail } from '@/components/ui'
 import { useTitleActions } from '@/lib/actions'
-import { KIND_LABEL, countdown, relativeDay, timeOf } from '@/lib/format'
+import { KIND_LABEL, airTime, countdown, relativeDay } from '@/lib/format'
 import { useTitles } from '@/lib/queries'
 import { airing, availableNow, continueWatching, newEpisodes, recentlyCompleted, watchlist } from '@/lib/select'
 import { cn } from '@/lib/cn'
@@ -21,11 +21,16 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
   const { watchNext } = useTitleActions()
   const t = items[Math.min(i, items.length - 1)]
 
+  // One timer per slide, so a swipe or a dot restarts the countdown.
   useEffect(() => {
     if (paused || items.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const id = window.setInterval(() => setI((x) => (x + 1) % items.length), ROTATE_MS)
-    return () => window.clearInterval(id)
-  }, [paused, items.length])
+    const id = window.setTimeout(() => setI((x) => (x + 1) % items.length), ROTATE_MS)
+    return () => window.clearTimeout(id)
+  }, [paused, items.length, i])
+
+  // Swipe left/right to move between titles. Vertical drags still scroll the page.
+  const touch = useRef<{ x: number; y: number; swiped: boolean } | null>(null)
+  const go = (step: number) => setI((x) => (x + step + items.length) % items.length)
 
   if (!t) return null
   const next = nextUp(t)
@@ -34,11 +39,36 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
 
   return (
     <section
-      className="relative isolate overflow-hidden"
+      className="relative isolate touch-pan-y overflow-hidden select-none"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
+      onTouchStart={(e) => {
+        const p = e.touches[0]
+        touch.current = { x: p.clientX, y: p.clientY, swiped: false }
+        setPaused(true)
+      }}
+      onTouchEnd={(e) => {
+        const start = touch.current
+        setPaused(false)
+        if (!start || items.length < 2) return
+        const p = e.changedTouches[0]
+        const dx = p.clientX - start.x
+        const dy = p.clientY - start.y
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          start.swiped = true
+          go(dx < 0 ? 1 : -1)
+        }
+      }}
+      // A swipe that ends on the poster or a button shouldn't also open it.
+      onClickCapture={(e) => {
+        if (touch.current?.swiped) {
+          e.preventDefault()
+          e.stopPropagation()
+          touch.current = null
+        }
+      }}
       aria-roledescription="carousel"
     >
       <Backdrop key={`art-${t.id}`} src={t.backdrop} fallback={t.poster} title={t.title} />
@@ -76,7 +106,7 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
           {t.nextEpisode && (
             <div className="mt-3 inline-flex items-center gap-2 text-xs text-ink-2">
               <CalendarDays className="size-3.5 text-accent-ink" />
-              {t.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${t.nextEpisode.number} airs`} {relativeDay(t.nextEpisode.airingAt).toLowerCase()} · {timeOf(t.nextEpisode.airingAt)}
+              {t.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${t.nextEpisode.number} airs`} {relativeDay(t.nextEpisode.airingAt).toLowerCase()} · {airTime(t.nextEpisode)}
             </div>
           )}
 
@@ -129,7 +159,7 @@ function AiringStrip({ items }: { items: Title[] }) {
             <Poster src={t.poster} title={t.title} kind={t.kind} size="w185" className="w-12 shrink-0" rounded="rounded-lg" />
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-bold tracking-wide text-accent-ink uppercase">
-                {relativeDay(ne.airingAt)} · {timeOf(ne.airingAt)}
+                {relativeDay(ne.airingAt)} · {airTime(ne)}
               </div>
               <div className="truncate text-sm font-semibold">{t.title}</div>
               <div className="truncate text-xs text-ink-3">

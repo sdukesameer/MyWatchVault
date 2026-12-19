@@ -65,6 +65,9 @@ export function relativeDay(unixSeconds: number, now = Date.now()): string {
 
 export const timeOf = (unixSeconds: number) => new Date(unixSeconds * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
+/** The clock time of an air date, or "Time TBA" when the catalogue only gave the day. */
+export const airTime = (ne: { airingAt: number; dateOnly?: boolean }) => (ne.dateOnly ? 'Time TBA' : timeOf(ne.airingAt))
+
 /** "in 3h", "in 2 days" */
 export function countdown(unixSeconds: number, now = Date.now()): string {
   const s = unixSeconds - now / 1000

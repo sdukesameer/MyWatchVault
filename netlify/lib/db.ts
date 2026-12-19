@@ -11,7 +11,7 @@
  */
 import { createClient, type Client, type InStatement } from '@libsql/client'
 import { mkdirSync } from 'node:fs'
-import type { Title } from '../../shared/types.ts'
+import type { PushPrefs, Title } from '../../shared/types.ts'
 import { toTitle } from '../../shared/normalize.ts'
 import { env } from './env.ts'
 
@@ -43,6 +43,13 @@ const SCHEMA: InStatement[] = [
      count INTEGER NOT NULL,
      reset_at INTEGER NOT NULL,
      blocked_until INTEGER
+   )`,
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+     endpoint TEXT PRIMARY KEY,
+     keys TEXT NOT NULL,
+     prefs TEXT NOT NULL,
+     last_digest TEXT,
+     created_at TEXT NOT NULL
    )`,
 ]
 
@@ -199,4 +206,47 @@ export async function getMeta<T>(key: string): Promise<T | null> {
 export async function setMeta(key: string, value: unknown): Promise<void> {
   const c = await db()
   await c.execute({ sql: 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', args: [key, JSON.stringify(value)] })
+}
+
+// ── Push subscriptions ──────────────────────────────────────────────────
+
+export interface StoredSubscription {
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+  prefs: PushPrefs
+  /** Local date ("2026-12-19") the last daily summary went out. */
+  lastDigest: string | null
+}
+
+export async function savePushSubscription(s: Omit<StoredSubscription, 'lastDigest'>): Promise<void> {
+  const c = await db()
+  await c.execute({
+    sql: `INSERT INTO push_subscriptions (endpoint, keys, prefs, created_at) VALUES (?, ?, ?, ?)
+          ON CONFLICT(endpoint) DO UPDATE SET keys = excluded.keys, prefs = excluded.prefs`,
+    args: [s.endpoint, JSON.stringify(s.keys), JSON.stringify(s.prefs), new Date().toISOString()],
+  })
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<void> {
+  const c = await db()
+  await c.execute({ sql: 'DELETE FROM push_subscriptions WHERE endpoint = ?', args: [endpoint] })
+}
+
+export async function listPushSubscriptions(): Promise<StoredSubscription[]> {
+  const c = await db()
+  const res = await c.execute('SELECT endpoint, keys, prefs, last_digest FROM push_subscriptions')
+  const out: StoredSubscription[] = []
+  for (const r of res.rows) {
+    try {
+      out.push({ endpoint: String(r.endpoint), keys: JSON.parse(String(r.keys)), prefs: JSON.parse(String(r.prefs)), lastDigest: r.last_digest ? String(r.last_digest) : null })
+    } catch {
+      /* skip an unreadable row */
+    }
+  }
+  return out
+}
+
+export async function markDigestSent(endpoint: string, localDate: string): Promise<void> {
+  const c = await db()
+  await c.execute({ sql: 'UPDATE push_subscriptions SET last_digest = ? WHERE endpoint = ?', args: [localDate, endpoint] })
 }

@@ -201,7 +201,7 @@ async function tmdbTvDetails(id: number): Promise<Details | null> {
     })
   const next = d.next_episode_to_air
   let nextEpisode: NextEpisode | null = next?.air_date
-    ? { airingAt: unixDate(next.air_date), number: next.episode_number, season: next.season_number, name: next.name ?? null }
+    ? { airingAt: unixDate(next.air_date), number: next.episode_number, season: next.season_number, name: next.name ?? null, dateOnly: true }
     : null
   let tvmazeId: number | null = null
   // TMDB only has the date; TVmaze knows the hour. Worth one lookup for the
@@ -243,7 +243,7 @@ async function tmdbMovieDetails(id: number): Promise<Details | null> {
     runtime: d.runtime || null,
     seasons: [],
     // An unreleased film shows up in the calendar on its release day.
-    nextEpisode: release > Date.now() / 1000 ? { airingAt: release, number: 1, name: 'Release' } : null,
+    nextEpisode: release > Date.now() / 1000 ? { airingAt: release, number: 1, name: 'Release', dateOnly: true } : null,
     airStatus: d.status ?? null,
   }
 }
