@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import type { Candidate, Season, Title } from '@shared/types'
 import { MAX_EPISODES } from '@shared/normalize'
-import { airedIn, episodeLabel, isEpisodic, markAllWatched, nextUp, setWatched, totalCount, watchedCount } from '@shared/progress'
+import { airedIn, episodeLabel, isEpisodic, markAllWatched, nextUp, seasonTag, setWatched, totalCount, watchedCount } from '@shared/progress'
 import { Backdrop, Poster } from '@/components/Poster'
 import { CandidateCard } from '@/components/Cards'
 import { EpisodeStrip, MenuItem, Popover, Rail, Sheet, StatusMenu, Stars } from '@/components/ui'
@@ -16,6 +16,7 @@ import { ApiError, api } from '@/lib/api'
 import { KIND_LABEL, STATUS_LABEL, STATUS_TONE, airTime, countdown, plural, relativeDay } from '@/lib/format'
 import { useDeleteTitle, useEditor, useRematch, useTitle } from '@/lib/queries'
 import { minutesWatched } from '@/lib/select'
+import { usePageTitle } from '@/lib/scroll'
 import { useSync } from '@/lib/sync'
 import { cn } from '@/lib/cn'
 
@@ -23,15 +24,18 @@ const now = () => new Date().toISOString()
 
 export function Header({ art, children, poster }: { art: { backdrop: string | null; poster: string | null; title: string }; poster: ReactNode; children: ReactNode }) {
   const navigate = useNavigate()
+  // The router numbers its history entries. At 0 this is the first screen of the visit (a notification or a
+  // shared link), so there is nothing to go back to.
+  const first = !window.history.state?.idx
   return (
     <section className="relative isolate">
       <Backdrop src={art.backdrop} fallback={art.poster} title={art.title} className="h-[380px] md:h-[460px]" />
       <div className="absolute inset-x-0 top-0 h-[380px] bg-gradient-to-t from-bg via-bg/60 to-bg/20 md:h-[460px]" />
-      <div className="relative px-4 pt-20 md:px-8 lg:pt-8">
-        <button onClick={() => (history.length > 1 ? navigate(-1) : navigate('/'))} className="btn-ghost btn-sm mb-6 hidden lg:inline-flex">
-          <ArrowLeft className="size-4" /> Back
+      <div className="relative px-4 pt-[calc(4rem+env(safe-area-inset-top))] md:px-8 lg:pt-8">
+        <button onClick={() => (first ? navigate('/library') : navigate(-1))} className="btn-ghost btn-sm mb-6 py-2">
+          <ArrowLeft className="size-4" /> {first ? 'Library' : 'Back'}
         </button>
-        <div className="flex flex-col gap-6 pt-24 md:flex-row md:items-end md:gap-8 md:pt-40 lg:pt-36">
+        <div className="flex flex-col gap-6 pt-14 md:flex-row md:items-end md:gap-8 md:pt-40 lg:pt-36">
           <div className="w-36 shrink-0 md:w-52">{poster}</div>
           <div className="min-w-0 flex-1 animate-rise">{children}</div>
         </div>
@@ -80,17 +84,31 @@ export function SimilarRail({ c }: { c: Pick<Candidate, 'tmdbId' | 'tmdbType' | 
   )
 }
 
+/** Above this many episodes in a season, the grid shows one block at a time. */
+const BLOCK = 100
+
 function SeasonTracker({ t }: { t: Title }) {
   const { patch } = useTitleActions()
   const seasons = [...t.seasons].sort((a, b) => a.number - b.number)
   const current = nextUp(t)?.season ?? seasons[seasons.length - 1]?.number ?? 1
   const [active, setActive] = useState(current)
+  const [picked, setPicked] = useState<number | null>(null)
+  // Season 21 of 24 starts off screen; bring it into view without moving the page.
+  const showActive = useCallback((el: HTMLButtonElement | null) => {
+    const row = el?.parentElement
+    if (el && row) row.scrollLeft = el.offsetLeft - (row.clientWidth - el.clientWidth) / 2
+  }, [])
   const s = seasons.find((x) => x.number === active) ?? seasons[0]
   if (!s) return null
 
   const aired = airedIn(s)
   const count = Math.max(s.total, aired, s.watched)
-  const mark = (n: number) => patch(t, setWatched(t, s.number, n === s.watched ? n - 1 : n, now()))
+  const blocks = Math.ceil(count / BLOCK)
+  const block = Math.min(picked ?? Math.floor(s.watched / BLOCK), Math.max(0, blocks - 1))
+  const mark = (n: number) => {
+    setPicked(block)
+    patch(t, setWatched(t, s.number, n === s.watched ? n - 1 : n, now()))
+  }
   const editSeasons = (next: Season[]) => patch(t, { seasons: next })
 
   return (
@@ -102,13 +120,13 @@ function SeasonTracker({ t }: { t: Title }) {
         </div>
       </div>
       {seasons.length > 1 && (
-        <div className="no-scrollbar -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div className="no-scrollbar relative -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
           {seasons.map((x) => {
             const done = x.total > 0 && x.watched >= x.total
             return (
-              <button key={x.number} onClick={() => setActive(x.number)} className="chip shrink-0 flex-col items-start gap-1 px-3 py-2" data-active={x.number === s.number}>
+              <button key={x.number} ref={x.number === current ? showActive : undefined} onClick={() => (setActive(x.number), setPicked(null))} aria-pressed={x.number === s.number} className="chip shrink-0 flex-col items-start gap-1 px-3 py-2" data-active={x.number === s.number}>
                 <span className="flex items-center gap-1">
-                  S{x.number} {done && <Check className="size-3 text-completed" strokeWidth={3} />}
+                  {seasonTag(x.number)} {done && <Check className="size-3 text-completed" strokeWidth={3} />}
                 </span>
                 <span className="h-0.5 w-10 overflow-hidden rounded bg-track">
                   <span className="block h-full bg-accent" style={{ width: `${x.total ? (x.watched / x.total) * 100 : 0}%` }} />
@@ -119,15 +137,26 @@ function SeasonTracker({ t }: { t: Title }) {
         </div>
       )}
 
+      {blocks > 1 && (
+        <select className="input mb-4 w-auto py-2 text-xs" value={block} onChange={(e) => setPicked(Number(e.target.value))} aria-label="Episode range">
+          {Array.from({ length: blocks }, (_, b) => (
+            <option key={b} value={b}>
+              Episodes {b * BLOCK + 1}–{Math.min(count, (b + 1) * BLOCK)}
+            </option>
+          ))}
+        </select>
+      )}
       {count > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5">
-          {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
+          {Array.from({ length: Math.min(BLOCK, count - block * BLOCK) }, (_, i) => block * BLOCK + i + 1).map((n) => {
             const watched = n <= s.watched
             const out = n <= aired || !s.total
             return (
               <button
                 key={n}
                 onClick={() => mark(n)}
+                aria-pressed={watched}
+                aria-label={`Episode ${n}`}
                 title={!out ? 'Not aired yet' : watched ? `Unmark episode ${n}` : `Mark up to episode ${n} watched`}
                 className={cn(
                   'flex h-10 items-center justify-center rounded-lg text-xs font-medium tabular-nums transition active:scale-95',
@@ -160,6 +189,7 @@ function SeasonTracker({ t }: { t: Title }) {
           Episodes
           <input
             type="number"
+            inputMode="numeric"
             min={0}
             max={MAX_EPISODES}
             className="input w-20 py-1.5 text-xs"
@@ -212,7 +242,7 @@ function Notes({ t }: { t: Title }) {
             <span key={x} className="chip py-1">
               #{x}
               {editor && (
-                <button onClick={() => patch(t, { tags: t.tags.filter((y) => y !== x) })} aria-label={`Remove tag ${x}`}>
+                <button className="-my-1.5 -mr-2 p-1.5" onClick={() => patch(t, { tags: t.tags.filter((y) => y !== x) })} aria-label={`Remove tag ${x}`}>
                   <X className="size-3" />
                 </button>
               )}
@@ -226,7 +256,7 @@ function Notes({ t }: { t: Title }) {
                 setTag('')
               }}
             >
-              <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="+ tag" className="w-24 rounded-full border border-dashed border-line bg-transparent px-3 py-1 text-xs outline-none focus:border-accent" />
+              <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="+ tag" aria-label="Add a tag" maxLength={30} enterKeyHint="done" autoCapitalize="none" className="w-24 rounded-full border border-dashed border-line bg-transparent px-3 py-1 text-xs outline-none focus:border-accent" />
             </form>
           )}
         </div>
@@ -255,7 +285,7 @@ function FixMatch({ t, open, onClose }: { t: Title; open: boolean; onClose: () =
   async function pick(c: Candidate) {
     try {
       const next = await rematch.mutateAsync({ id: t.id, candidate: c })
-      toast(`Linked to “${next.title}” — your progress is kept`, { tone: 'success' })
+      toast(`Linked to “${next.title}” and kept your progress`, { tone: 'success' })
       onClose()
     } catch (err) {
       toast(err instanceof ApiError ? err.message : 'Could not change the match', { tone: 'error' })
@@ -271,7 +301,7 @@ function FixMatch({ t, open, onClose }: { t: Title; open: boolean; onClose: () =
           <input className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the catalogue…" aria-label="Search the catalogue" />
         </label>
       </div>
-      <div className="min-h-40 flex-1 overflow-y-auto border-t border-line">
+      <div className="min-h-40 flex-1 overflow-y-auto overscroll-contain border-t border-line">
         {results.isFetching && !results.data && (
           <div className="flex justify-center p-8 text-ink-3"><Loader2 className="size-5 animate-spin" /></div>
         )}
@@ -311,7 +341,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 
 export default function TitlePage() {
   const { id } = useParams()
-  const { data: t, isLoading } = useTitle(id)
+  const { data: t, isFetching } = useTitle(id)
   const { watchNext, setStatus, rate, patch, requestEdit } = useTitleActions()
   const del = useDeleteTitle()
   const sync = useSync()
@@ -322,11 +352,13 @@ export default function TitlePage() {
   const editor = useEditor()
 
   const minutes = useMemo(() => (t ? minutesWatched(t) : 0), [t])
+  usePageTitle(t?.title)
 
   if (!t) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center text-ink-3">
-        {isLoading ? <Loader2 className="size-6 animate-spin" /> : <div className="text-center">That title isn't in your vault. <Link className="text-accent-ink" to="/library">Back to library</Link></div>}
+        {/* The saved copy can be older than the title a notification opens. */}
+        {isFetching ? <Loader2 className="size-6 animate-spin" /> : <div className="text-center">That title isn't in your vault. <Link className="text-accent-ink" to="/library">Back to library</Link></div>}
       </div>
     )
   }
@@ -346,8 +378,8 @@ export default function TitlePage() {
           <StatusMenu
             value={t.status}
             onPick={(s) => setStatus(t, s)}
-            trigger={({ toggle }) => (
-              <button className={cn('btn-ghost', STATUS_TONE[t.status].text)} onClick={toggle}>
+            trigger={({ open, toggle }) => (
+              <button aria-expanded={open} className={cn('btn-ghost', STATUS_TONE[t.status].text)} onClick={toggle}>
                 <span className={cn('size-2 rounded-full', STATUS_TONE[t.status].dot)} />
                 {STATUS_LABEL[t.status]}
                 <ChevronDown className="size-4 opacity-60" />
@@ -369,8 +401,8 @@ export default function TitlePage() {
           </div>
           <Popover
             align="right"
-            trigger={({ toggle }) => (
-              <button className="icon-btn border border-line bg-surface/60 backdrop-blur" onClick={toggle} aria-label="More actions">
+            trigger={({ open, toggle }) => (
+              <button aria-expanded={open} className="icon-btn border border-line bg-surface/60 backdrop-blur" onClick={toggle} aria-label="More actions">
                 <MoreHorizontal className="size-5" />
               </button>
             )}
@@ -501,7 +533,7 @@ export default function TitlePage() {
 
 function ExtLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent-ink hover:underline">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 py-0.5 text-accent-ink hover:underline">
       {children} <ExternalLink className="size-3" />
     </a>
   )

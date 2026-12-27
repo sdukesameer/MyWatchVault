@@ -39,7 +39,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={show}>
       {children}
-      <Sheet open={open} onClose={() => setOpen(false)} wide>
+      <Sheet open={open} onClose={() => setOpen(false)} label="Search" wide instant>
         {open && <Palette initial={initial} close={() => setOpen(false)} />}
       </Sheet>
     </Ctx.Provider>
@@ -126,6 +126,8 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
             if (e.target.value.trim().length < 2) setAnswer(null)
           }}
           onKeyDown={(e) => {
+            // Enter that only confirms a Japanese or Chinese suggestion must not open a result.
+            if (e.nativeEvent.isComposing) return
             if (e.key === 'ArrowDown') {
               e.preventDefault()
               setCursor((c) => Math.min(rows.length - 1, c + 1))
@@ -137,16 +139,18 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
           placeholder="Search movies, series, anime…"
           className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-3"
           aria-label="Search"
+          enterKeyHint="go"
+          autoComplete="off"
         />
         {state === 'loading' && <Loader2 className="size-4 animate-spin text-ink-3" />}
         <kbd className="hidden rounded-md border border-line px-1.5 py-0.5 text-[11px] text-ink-3 md:block">ESC</kbd>
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {query.length < 2 && !mine.length && (
           <div className="px-4 py-10 text-center text-sm text-ink-3">
-            Find anything to add — or jump to a title already in your vault.
-            <div className="mt-2 text-xs">
+            Find anything to add, or jump to a title already in your vault.
+            <div className="mt-2 hidden text-xs md:block">
               Tip: press <kbd className="rounded border border-line px-1">/</kbd> or <kbd className="rounded border border-line px-1">Ctrl K</kbd> anywhere.
             </div>
           </div>
@@ -180,7 +184,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
           </button>
         )}
         {state === 'error' && (
-          <div className="flex items-center gap-3 p-4 text-sm text-dropped">
+          <div className="flex items-center gap-3 p-4 text-sm text-dropped" role="alert">
             <WifiOff className="size-4" /> {answer?.error}
           </div>
         )}
@@ -252,7 +256,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
                 <span className="min-w-0 flex-1 truncate text-sm text-ink-2">
                   Not listed? Add “<span className="font-medium text-ink">{query}</span>” as
                 </span>
-                <select className="input w-auto py-1.5 text-xs" value={manualKind} onChange={(e) => setManualKind(e.target.value as Kind)}>
+                <select aria-label="Type" className="input w-auto py-1.5 text-xs" value={manualKind} onChange={(e) => setManualKind(e.target.value as Kind)}>
                   {KINDS.map((k) => (
                     <option key={k} value={k}>
                       {KIND_LABEL[k]}

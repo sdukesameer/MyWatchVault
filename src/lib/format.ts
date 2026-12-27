@@ -84,7 +84,7 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
   if (s < 60) return 'just now'
   if (s < 3600) return `${Math.round(s / 60)} min ago`
   if (s < 86400) return `${Math.round(s / 3600)}h ago`
-  return `${Math.round(s / 86400)} days ago`
+  return `${plural(Math.round(s / 86400), 'day')} ago`
 }
 
 export const plural = (n: number, word: string, many = `${word}s`) => `${n.toLocaleString()} ${n === 1 ? word : many}`

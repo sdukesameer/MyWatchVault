@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTmdbImage, sized } from './format'
+import { ago, isTmdbImage, sized } from './format'
 
 describe('TMDB image URLs', () => {
   it('recognises only the real TMDB image host', () => {
@@ -16,5 +16,13 @@ describe('TMDB image URLs', () => {
     const other = 'https://evil.example/image.tmdb.org/t/p/original/a.jpg'
     expect(sized(other, 'w342')).toBe(other)
     expect(sized(null, 'w342')).toBeNull()
+  })
+})
+
+describe('ago', () => {
+  it('says "1 day", not "1 days"', () => {
+    const now = Date.parse('2026-12-18T10:00:00.000Z')
+    expect(ago('2026-12-17T09:00:00.000Z', now)).toBe('1 day ago')
+    expect(ago('2026-12-15T10:00:00.000Z', now)).toBe('3 days ago')
   })
 })

@@ -51,7 +51,7 @@ export function Poster({
         aria-hidden={size === 'w185' || state === 'loaded'}
       >
         {/* A thumbnail always has the name beside it, so an initial is enough. */}
-        {size === 'w185' ? (title.match(/[\p{L}\p{N}]/u)?.[0] ?? [...title][0]) : <span className="line-clamp-4 text-[clamp(0.75rem,1.1vw,1rem)] leading-tight">{title}</span>}
+        {size === 'w185' ? (title.match(/[\p{L}\p{N}]/u)?.[0] ?? [...title][0]) : <span className="line-clamp-4 wrap-anywhere text-[clamp(0.75rem,1.1vw,1rem)] leading-tight">{title}</span>}
       </div>
       {url && state !== 'failed' && (
         <img

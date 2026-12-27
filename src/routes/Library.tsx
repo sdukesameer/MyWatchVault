@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { CheckSquare, LayoutGrid, List, Search, SlidersHorizontal, Tag, Trash2, X } from 'lucide-react'
-import type { Status } from '@shared/types'
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Check, CheckSquare, LayoutGrid, List, Search, SlidersHorizontal, Tag, Trash2, X } from 'lucide-react'
+import type { Status, Title } from '@shared/types'
 import { STATUSES } from '@shared/types'
 import { isEpisodic, watchedCount, totalCount } from '@shared/progress'
 import { TitleCard, titleSubline } from '@/components/Cards'
@@ -9,7 +9,7 @@ import { Poster } from '@/components/Poster'
 import { useSearchPalette } from '@/components/SearchPalette'
 import { useUnlock } from '@/components/Unlock'
 import { Empty, EpisodeStrip, Segmented, StatusBadge, StatusMenu, Stars } from '@/components/ui'
-import { STATUS_LABEL, STATUS_TONE, KIND_LABEL } from '@/lib/format'
+import { STATUS_LABEL, STATUS_TONE, KIND_LABEL, plural } from '@/lib/format'
 import { useBulk, useTitles } from '@/lib/queries'
 import { filterLibrary, genresOf, kindMatches, type KindFilter, type LibraryFilter, type SortKey } from '@/lib/select'
 import { cn } from '@/lib/cn'
@@ -25,6 +25,8 @@ const SORTS: { value: SortKey; label: string }[] = [
 ]
 
 const PAGE = 120
+// Coming back from a title draws as many rows as before, so the scroll position still exists.
+let lastShown = PAGE
 
 export default function Library() {
   const { data: titles = [] } = useTitles()
@@ -32,7 +34,9 @@ export default function Library() {
   const [view, setView] = useState<'grid' | 'list'>(() => (localStorage.getItem('wv2_view') as 'grid' | 'list') || 'grid')
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [shown, setShown] = useState(PAGE)
+  const back = useNavigationType() === 'POP'
+  const [shown, setShown] = useState(() => (back ? lastShown : PAGE))
+  useEffect(() => { lastShown = shown }, [shown])
   const [showFilters, setShowFilters] = useState(false)
   const bulk = useBulk()
   const { requestEdit } = useUnlock()
@@ -80,11 +84,12 @@ export default function Library() {
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = sentinel.current
-    if (!el) return
+    if (!el || shown >= visible.length) return
     const io = new IntersectionObserver((es) => es[0].isIntersecting && setShown((n) => n + PAGE), { rootMargin: '800px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [visible.length])
+    // Watched anew after each batch: it only reports changes, and a fast scroll can land on the end again.
+  }, [visible.length, shown])
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -98,6 +103,15 @@ export default function Library() {
     setSelected(new Set())
   }
   const ids = [...selected]
+  const sort = (
+    <select className="input w-auto py-2 text-xs" value={filter.sort} onChange={(e) => set('sort', e.target.value)} aria-label="Sort">
+      {SORTS.map((s) => (
+        <option key={s.value} value={s.value}>
+          {s.label}
+        </option>
+      ))}
+    </select>
+  )
   const activeFilters = (filter.genre ? 1 : 0) + (filter.minRating ? 1 : 0)
 
   return (
@@ -106,7 +120,7 @@ export default function Library() {
         <div>
           <h1 className="font-display text-3xl font-medium md:text-4xl">Library</h1>
           <p className="mt-1 text-sm text-ink-3">
-            {visible.length === titles.length ? `${titles.length} titles` : `${visible.length} of ${titles.length} titles`}
+            {visible.length === titles.length ? '' : `${visible.length.toLocaleString()} of `}{plural(titles.length, 'title')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -129,7 +143,7 @@ export default function Library() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-48 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
-            <input className="input pl-9" placeholder="Filter by title, genre, tag, note…" value={filter.q} onChange={(e) => set('q', e.target.value)} />
+            <input className="input pl-9" placeholder="Filter by title, genre, tag, note…" aria-label="Filter your library" enterKeyHint="search" value={filter.q} onChange={(e) => set('q', e.target.value)} />
             {filter.q && (
               <button className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-ink-3 hover:text-ink" onClick={() => set('q', '')} aria-label="Clear">
                 <X className="size-4" />
@@ -146,34 +160,30 @@ export default function Library() {
               { value: 'anime', label: 'Anime' },
             ]}
           />
-          <select className="input w-auto py-2 text-xs" value={filter.sort} onChange={(e) => set('sort', e.target.value)} aria-label="Sort">
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <button className={cn('btn-ghost btn-sm py-2', activeFilters > 0 && 'border-accent text-accent-ink')} onClick={() => setShowFilters((x) => !x)}>
-            <SlidersHorizontal className="size-4" /> Filters{activeFilters ? ` · ${activeFilters}` : ''}
+          {/* On phones the sort moves in with the filters: this bar stays on screen, so it has to be short. */}
+          <div className="hidden sm:block">{sort}</div>
+          <button className={cn('btn-ghost btn-sm py-2', activeFilters > 0 && 'border-accent text-accent-ink')} onClick={() => setShowFilters((x) => !x)} aria-expanded={showFilters}>
+            <SlidersHorizontal className="size-4" /> <span className="max-[359px]:sr-only">Filters</span>{activeFilters ? ` · ${activeFilters}` : ''}
           </button>
         </div>
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
           <button className="chip" data-active={filter.status === 'all'} onClick={() => set('status', 'all')}>
-            All <span className="text-ink-3">{counts.all}</span>
+            All <span className="text-ink-3">{counts.all.toLocaleString()}</span>
           </button>
           {counts.new > 0 && (
             <button className="chip" data-active={filter.status === 'new'} onClick={() => set('status', 'new')}>
-              <span className="size-1.5 rounded-full bg-accent" /> New episodes <span className="text-ink-3">{counts.new}</span>
+              <span className="size-1.5 rounded-full bg-accent" /> New episodes <span className="text-ink-3">{counts.new.toLocaleString()}</span>
             </button>
           )}
           {STATUSES.map((s) => (
             <button key={s} className="chip" data-active={filter.status === s} onClick={() => set('status', s)}>
-              <span className={cn('size-1.5 rounded-full', STATUS_TONE[s].dot)} /> {STATUS_LABEL[s]} <span className="text-ink-3">{counts[s] ?? 0}</span>
+              <span className={cn('size-1.5 rounded-full', STATUS_TONE[s].dot)} /> {STATUS_LABEL[s]} <span className="text-ink-3">{(counts[s] ?? 0).toLocaleString()}</span>
             </button>
           ))}
         </div>
         {showFilters && (
-          <div className="flex animate-rise flex-wrap items-center gap-3 pb-1">
+          <div className="flex animate-pop flex-wrap items-center gap-3 pb-1">
+            <div className="sm:hidden">{sort}</div>
             <select className="input w-auto py-2 text-xs" value={filter.genre} onChange={(e) => set('genre', e.target.value)} aria-label="Genre">
               <option value="">Any genre</option>
               {genres.map((g) => (
@@ -210,15 +220,15 @@ export default function Library() {
           <Empty icon={<Search className="size-7" />} title="No titles yet" action={<button className="btn-primary" onClick={() => openSearch()}>Add your first title</button>} />
         )
       ) : view === 'grid' ? (
-        <div className="mt-6 grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 md:gap-x-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8">
+        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 min-[360px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 md:gap-x-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8">
           {visible.slice(0, shown).map((t, i) => (
-            <TitleCard key={t.id} title={t} eager={i < 14} className="cv-auto" selectable={selecting} selected={selected.has(t.id)} onSelect={toggle} />
+            <TitleCard key={t.id} title={t} eager={i < 14} selectable={selecting} selected={selected.has(t.id)} onSelect={toggle} />
           ))}
         </div>
       ) : (
         <div className="mt-4 divide-y divide-line">
           {visible.slice(0, shown).map((t) => (
-            <ListRow key={t.id} id={t.id} selecting={selecting} selected={selected.has(t.id)} onSelect={toggle} />
+            <ListRow key={t.id} title={t} selecting={selecting} selected={selected.has(t.id)} onSelect={toggle} />
           ))}
         </div>
       )}
@@ -227,14 +237,14 @@ export default function Library() {
       {selecting && (
         <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 lg:pl-60">
           <div className="flex animate-rise flex-wrap items-center gap-2 rounded-2xl border border-line-strong bg-surface-2 p-2 pl-4 shadow-xl shadow-black/25">
-            <span className="text-sm font-medium">{selected.size} selected</span>
+            <span className="text-sm font-medium">{selected.size.toLocaleString()} selected</span>
             <button className="btn-quiet btn-sm" onClick={() => setSelected(new Set(visible.map((t) => t.id)))}>
-              All {visible.length}
+              All {visible.length.toLocaleString()}
             </button>
             <StatusMenu
               onPick={(s: Status) => ids.length && bulk.mutate({ ids, action: 'status', value: s }, { onSuccess: endSelect })}
-              trigger={({ toggle }) => (
-                <button className="btn-ghost btn-sm" disabled={!ids.length} onClick={toggle}>
+              trigger={({ open, toggle }) => (
+                <button className="btn-ghost btn-sm" disabled={!ids.length} onClick={toggle} aria-expanded={open}>
                   Set status
                 </button>
               )}
@@ -252,7 +262,7 @@ export default function Library() {
             <button
               className="btn-ghost btn-sm text-dropped"
               disabled={!ids.length}
-              onClick={() => confirm(`Remove ${ids.length} title(s) from your vault?`) && bulk.mutate({ ids, action: 'delete' }, { onSuccess: endSelect })}
+              onClick={() => confirm(`Remove ${plural(ids.length, 'title')} from your vault?`) && bulk.mutate({ ids, action: 'delete' }, { onSuccess: endSelect })}
             >
               <Trash2 className="size-3.5" /> Remove
             </button>
@@ -266,29 +276,29 @@ export default function Library() {
   )
 }
 
-function ListRow({ id, selecting, selected, onSelect }: { id: string; selecting: boolean; selected: boolean; onSelect: (id: string) => void }) {
-  const { data } = useTitles()
-  const t = data?.find((x) => x.id === id)
-  if (!t) return null
+function ListRow({ title: t, selecting, selected, onSelect }: { title: Title; selecting: boolean; selected: boolean; onSelect: (id: string) => void }) {
   const body = (
     <>
       {selecting && (
-        <input type="checkbox" readOnly checked={selected} className="size-4 accent-[var(--color-accent)]" aria-label={`Select ${t.title}`} />
+        <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-md border', selected ? 'border-accent bg-accent text-on-accent' : 'border-line-strong')}>
+          {selected && <Check className="size-3.5" strokeWidth={3} />}
+        </span>
       )}
       <Poster src={t.poster} title={t.title} size="w185" className="w-11 shrink-0" rounded="rounded-lg" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate font-medium">{t.title}</span>
+          <span className="truncate font-medium" title={t.title}>{t.title}</span>
           {t.hasNew && <span className="shrink-0 rounded-md bg-selected px-1.5 py-0.5 text-[11px] font-medium">New</span>}
         </div>
         <div className="truncate text-xs text-ink-3">
+          <span className={cn('mr-1.5 inline-block size-2 rounded-full sm:hidden', STATUS_TONE[t.status].dot)} role="img" aria-label={STATUS_LABEL[t.status]} />
           {[t.year, KIND_LABEL[t.kind], ...t.genres.slice(0, 2)].filter(Boolean).join(' · ')}
         </div>
       </div>
-      <div className="hidden w-40 sm:block">
+      <div className="hidden w-40 shrink-0 sm:block">
         {isEpisodic(t.kind) ? (
           <>
-            <div className="mb-1 text-[11px] text-ink-3">
+            <div className="mb-1 truncate text-[11px] text-ink-3">
               {titleSubline(t)} · {watchedCount(t)}/{totalCount(t) || '?'}
             </div>
             <EpisodeStrip title={t} max={24} className="h-1.5" />
@@ -298,12 +308,14 @@ function ListRow({ id, selecting, selected, onSelect }: { id: string; selecting:
       <div className="hidden md:block">
         <Stars value={t.rating} readOnly size="size-3.5" />
       </div>
-      <StatusBadge status={t.status} className="hidden shrink-0 sm:inline-flex" />
+      <div className="hidden w-28 shrink-0 sm:block">
+        <StatusBadge status={t.status} />
+      </div>
     </>
   )
   const cls = 'flex items-center gap-4 rounded-xl px-2 py-2.5 text-left transition hover:bg-hover w-full'
   return selecting ? (
-    <button className={cn(cls, selected && 'bg-accent/10')} onClick={() => onSelect(t.id)}>
+    <button className={cn(cls, selected && 'bg-accent/10')} onClick={() => onSelect(t.id)} aria-pressed={selected}>
       {body}
     </button>
   ) : (

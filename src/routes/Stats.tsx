@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { STATUSES } from '@shared/types'
 import { TitleCard } from '@/components/Cards'
 import { Rail } from '@/components/ui'
-import { STATUS_LABEL, STATUS_TONE, KIND_LABEL } from '@/lib/format'
+import { STATUS_LABEL, STATUS_TONE, KIND_LABEL, plural } from '@/lib/format'
 import { useTitles } from '@/lib/queries'
 import { computeStats } from '@/lib/select'
 import { cn } from '@/lib/cn'
@@ -23,7 +23,8 @@ function Columns({ data }: { data: { label: string; value: number; hint: string 
   const max = Math.max(1, ...data.map((d) => d.value))
   const peak = data.findIndex((d) => d.value === max)
   return (
-    <div>
+    // Room above the tallest bar for its label, which otherwise covers the caption.
+    <div className="pt-4" role="img" aria-label={data.map((d) => d.hint).join(', ')}>
       <div className="relative flex h-44 items-end gap-[2px] border-b border-line">
         {data.map((d, i) => (
           <div
@@ -52,8 +53,9 @@ function Columns({ data }: { data: { label: string; value: number; hint: string 
         ))}
       </div>
       <div className="mt-1.5 flex gap-[2px]">
-        {data.map((d) => (
-          <div key={d.label} className="flex-1 text-center text-[11px] text-ink-3">
+        {data.map((d, i) => (
+          // Twelve month names don't fit a phone, so it shows every second one, counting back from this month.
+          <div key={d.label} className={cn('flex-1 text-center text-[11px] whitespace-nowrap text-ink-3', data.length > 6 && (data.length - i) % 2 === 0 && 'max-sm:invisible')}>
             {d.label}
           </div>
         ))}
@@ -96,9 +98,9 @@ export default function Stats() {
 
       <div className="grid grid-cols-2 gap-3 px-4 md:px-8 lg:grid-cols-4">
         <Tile label="Time watched" value={`${hours.toLocaleString()}h`} sub={`≈ ${(hours / 24).toFixed(1)} days of your life`} />
-        <Tile label="Episodes" value={s.episodes.toLocaleString()} sub={`${(s.byStatus.get('watching') ?? 0)} shows in progress`} />
-        <Tile label="Movies finished" value={s.movies.toLocaleString()} sub={`${s.total} titles in the vault`} />
-        <Tile label="Average rating" value={s.avgRating ? s.avgRating.toFixed(1) : '—'} sub={`${s.rated} rated`} />
+        <Tile label="Episodes" value={s.episodes.toLocaleString()} sub={`${plural(s.byStatus.get('watching') ?? 0, 'title')} in progress`} />
+        <Tile label="Movies finished" value={s.movies.toLocaleString()} sub={`${plural(s.total, 'title')} in the vault`} />
+        <Tile label="Average rating" value={s.avgRating ? s.avgRating.toFixed(1) : '—'} sub={`${s.rated.toLocaleString()} rated`} />
       </div>
 
       <div className="grid gap-4 px-4 md:px-8 lg:grid-cols-2">
@@ -122,7 +124,7 @@ export default function Stats() {
                 <span className="flex items-center gap-2">
                   <span className={cn('size-2.5 rounded-full', STATUS_TONE[st].dot)} /> {STATUS_LABEL[st]}
                 </span>
-                <span className="font-medium tabular-nums">{s.byStatus.get(st) ?? 0}</span>
+                <span className="font-medium tabular-nums">{(s.byStatus.get(st) ?? 0).toLocaleString()}</span>
               </li>
             ))}
           </ul>
@@ -142,8 +144,8 @@ export default function Stats() {
 
         <section className="card p-5">
           <h2 className="section-title">How you rate</h2>
-          <p className="mb-5 text-xs text-ink-3">{s.rated} rated titles</p>
-          <Columns data={s.ratingDist.map((n, i) => ({ label: `${i + 1}★`, value: n, hint: `${i + 1}★: ${n} titles` }))} />
+          <p className="mb-5 text-xs text-ink-3">{plural(s.rated, 'rated title')}</p>
+          <Columns data={s.ratingDist.map((n, i) => ({ label: `${i + 1}★`, value: n, hint: `${i + 1}★: ${plural(n, 'title')}` }))} />
           {s.decades.length > 0 && (
             <>
               <h3 className="mt-6 mb-3 text-sm font-medium">Completed, by decade of release</h3>

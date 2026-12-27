@@ -66,7 +66,7 @@ function AiPicks() {
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {FOCUS.map((f) => (
-            <button key={f.value} className="chip" data-active={focus === f.value} onClick={() => setFocus(f.value)}>
+            <button key={f.value} className="chip" data-active={focus === f.value} aria-pressed={focus === f.value} onClick={() => setFocus(f.value)}>
               {f.label}
             </button>
           ))}
@@ -79,7 +79,7 @@ function AiPicks() {
             ))}
           </div>
         ) : (
-          phase === 'idle' && (
+          phase === 'idle' && !q.isLoading && (
             <p className="mt-6 text-sm text-ink-3">
               {editor ? 'Rate a few titles you loved, then ask for picks.' : 'Unlock editing to ask for picks.'}
             </p>
@@ -119,6 +119,8 @@ export default function Discover() {
     return (pool.length ? pool : fallback).slice(0, 3)
   }, [titles])
 
+  const skeletons = Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton aspect-[2/3] w-36 shrink-0 rounded-xl md:w-40" />)
+
   return (
     <div className="space-y-12 pt-6 lg:pt-10">
       <div className="px-4 md:px-8">
@@ -128,6 +130,15 @@ export default function Discover() {
       {seeds.map((t) => (
         <BecauseYouLoved key={t.id} t={t} />
       ))}
+      {trending.isLoading && <Rail title="Trending this week">{skeletons}</Rail>}
+      {trending.isError && (
+        <p className="px-4 text-sm text-ink-3 md:px-8" role="alert">
+          Couldn't load what's trending.{' '}
+          <button className="font-medium text-accent-ink" onClick={() => void trending.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
       {trending.data && trending.data.tmdb.length > 0 && (
         <Rail title="Trending this week">
           {trending.data.tmdb.map((c) => (

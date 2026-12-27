@@ -4,13 +4,11 @@
  */
 import type { Config } from '@netlify/functions'
 import type { Title } from '../../shared/types.ts'
-import { titleKey } from '../../shared/progress.ts'
+import { workIndex } from '../../shared/progress.ts'
 import { titlesFromBackup } from '../../shared/normalize.ts'
 import { requireEditor } from '../lib/auth.ts'
 import { listTitles, replaceAllTitles, upsertTitles } from '../lib/db.ts'
 import { HttpError, handler, json, methodNotAllowed, readJson } from '../lib/http.ts'
-
-const keyOf = (t: Title) => `${t.kind}|${titleKey(t.title)}`
 
 export default handler(async (req) => {
   const { pathname } = new URL(req.url)
@@ -45,14 +43,14 @@ export default handler(async (req) => {
   // Merge: same id wins as an update; otherwise skip titles already present.
   const existing = await listTitles()
   const ids = new Set(existing.map((t) => t.id))
-  const keys = new Set(existing.map(keyOf))
+  const known = workIndex(existing)
   const toWrite: Title[] = []
   let skipped = 0
   for (const t of incoming) {
     if (ids.has(t.id)) toWrite.push(t)
-    else if (keys.has(keyOf(t))) skipped++
+    else if (known.find(t)) skipped++
     else {
-      keys.add(keyOf(t))
+      known.add(t)
       toWrite.push(t)
     }
   }

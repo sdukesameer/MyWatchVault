@@ -50,15 +50,25 @@ export interface LibraryFilter {
 export const kindMatches = (k: Kind, f: KindFilter) =>
   f === 'all' || (f === 'anime' ? k.startsWith('anime') : f === 'movie' ? k === 'movie' : k === 'series')
 
+/** Without accents or punctuation, so "pokemon" finds "Pokémon". Words stay apart: "the r" is not in "Mother". */
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim()
+
 export function filterLibrary(ts: Title[], f: LibraryFilter): Title[] {
   const q = f.q.trim().toLowerCase()
+  const folded = fold(q)
   const out = ts.filter(
     (t) =>
       kindMatches(t.kind, f.kind) &&
       (f.status === 'all' || (f.status === 'new' ? t.hasNew : t.status === f.status)) &&
       (!f.genre || t.genres.includes(f.genre)) &&
       (!f.minRating || t.rating >= f.minRating) &&
-      (!q || t.title.toLowerCase().includes(q) || t.tags.some((x) => x.includes(q)) || t.genres.some((g) => g.toLowerCase().includes(q)) || t.notes.toLowerCase().includes(q)),
+      (!q || t.title.toLowerCase().includes(q) || (folded && fold(t.title).includes(folded)) || t.tags.some((x) => x.includes(q)) || t.genres.some((g) => g.toLowerCase().includes(q)) || t.notes.toLowerCase().includes(q)),
   )
   const cmp: Record<SortKey, (a: Title, b: Title) => number> = {
     recent: (a, b) => b.addedAt.localeCompare(a.addedAt),
@@ -109,15 +119,16 @@ export function computeStats(ts: Title[], now = new Date()) {
     }
   }
   // Completions per month, last 12 months.
+  const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`
   const months: { key: string; label: string; count: number }[] = []
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    months.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString(undefined, { month: 'short' }), count: 0 })
+    months.push({ key: monthKey(d), label: d.toLocaleDateString(undefined, { month: 'short' }), count: 0 })
   }
   const monthIdx = new Map(months.map((m, i) => [m.key, i]))
   for (const t of ts) {
     if (t.status !== 'completed' || !t.completedAt) continue
-    const i = monthIdx.get(t.completedAt.slice(0, 7))
+    const i = monthIdx.get(monthKey(new Date(t.completedAt)))
     if (i !== undefined) months[i].count++
   }
   // Genres weighted by how much of them you watched, not just how many you added.

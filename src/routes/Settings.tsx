@@ -10,8 +10,8 @@ import { useUnlock } from '@/components/Unlock'
 import { Segmented } from '@/components/ui'
 import { ApiError, api } from '@/lib/api'
 import { rowsFromCSV, rowsFromList, toCSV, type ImportRow } from '@/lib/csv'
-import { KIND_LABEL, STATUS_LABEL, ago } from '@/lib/format'
-import { keys, useSession, useSyncStatus, useTitles } from '@/lib/queries'
+import { KIND_LABEL, STATUS_LABEL, ago, plural } from '@/lib/format'
+import { keys, useLock, useSession, useSyncStatus, useTitles } from '@/lib/queries'
 import { useSync } from '@/lib/sync'
 import { useTheme } from '@/lib/theme'
 import { currentSubscription, disablePush, enablePush, pushSupport, savedPrefs, updatePush } from '@/lib/push'
@@ -284,7 +284,7 @@ function SmartImport() {
             </select>
           </label>
         </div>
-        <div className="max-h-96 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+        <div className="max-h-96 divide-y divide-line overflow-y-auto overscroll-contain rounded-xl border border-line">
           {rows.map((r, i) => {
             const m = r.match && r.match !== 'pending' ? r.match : null
             return (
@@ -336,6 +336,7 @@ function SmartImport() {
             rows={7}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            aria-label="Titles to add"
             placeholder={'One title per line, e.g.\nBreaking Bad\nSpirited Away (2001)\nFrieren'}
           />
           <div className="mt-3 flex justify-end">
@@ -393,7 +394,7 @@ function BackupImport() {
     try {
       const res = await api.importData(data, m)
       await qc.invalidateQueries({ queryKey: keys.titles })
-      toast(`Imported ${res.added} titles${res.skipped ? `, skipped ${res.skipped} duplicates` : ''}`, { tone: 'success' })
+      toast(`Imported ${plural(res.added, 'title')}${res.skipped ? `, skipped ${plural(res.skipped, 'duplicate')}` : ''}`, { tone: 'success' })
       void sync.run({ quiet: true })
     } catch (err) {
       toast(err instanceof ApiError ? err.message : 'That file could not be imported', { tone: 'error' })
@@ -437,7 +438,7 @@ function BackupImport() {
       {legacy && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line-strong p-3">
           <span className="flex items-center gap-2 text-sm">
-            <History className="size-4 text-ink-3" /> This browser still holds <b>{legacy.length}</b> titles from the old app.
+            <History className="size-4 text-ink-3" /> This browser still holds <b>{plural(legacy.length, 'title')}</b> from the old app.
           </span>
           <button className="btn-ghost btn-sm" disabled={busy} onClick={() => run({ library: legacy }, 'merge')}>
             Merge them in
@@ -453,16 +454,15 @@ export default function Settings() {
   const session = useSession()
   const status = useSyncStatus()
   const sync = useSync()
-  const { data: titles = [] } = useTitles()
+  const { data: titles } = useTitles()
   const { openUnlock } = useUnlock()
-  const qc = useQueryClient()
-  const toast = useToast()
+  const lock = useLock()
   const { hash } = useLocation()
   useEffect(() => {
     if (hash) setTimeout(() => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' }), 100)
   }, [hash])
   const editor = session.data?.editor
-  const missingArt = titles.filter((t: Title) => !t.poster).length
+  const missingArt = titles?.filter((t: Title) => !t.poster).length
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-4 pt-6 md:px-8 lg:pt-10">
@@ -472,12 +472,7 @@ export default function Settings() {
         {editor ? (
           <button
             className="btn-ghost"
-            onClick={async () => {
-              qc.setQueryData(keys.session, await api.logout())
-              // Re-fetch as a visitor, so private notes leave this device's cache.
-              void qc.invalidateQueries({ queryKey: keys.titles })
-              toast('Locked on this device')
-            }}
+            onClick={() => void lock()}
           >
             <Lock className="size-4" /> Lock this device
           </button>
@@ -502,7 +497,7 @@ export default function Settings() {
           <div className="text-sm text-ink-3">
             Last full sync {ago(status.data?.lastSync)}
             {status.data?.stale ? ` · ${status.data.stale} due` : ''}
-            {missingArt ? ` · ${missingArt} without artwork` : ' · all artwork present'}
+            {missingArt === undefined ? '' : missingArt ? ` · ${missingArt.toLocaleString()} without artwork` : ' · all artwork present'}
           </div>
         </div>
       </Section>
@@ -533,7 +528,7 @@ export default function Settings() {
           <a className="btn-ghost" href={api.exportUrl} download>
             <FileJson className="size-4" /> JSON backup
           </a>
-          <button className="btn-ghost" onClick={() => download(`watchvault-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(titles), 'text/csv')}>
+          <button className="btn-ghost" onClick={() => download(`watchvault-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(titles ?? []), 'text/csv')} disabled={!titles}>
             <FileSpreadsheet className="size-4" /> CSV spreadsheet
           </button>
         </div>

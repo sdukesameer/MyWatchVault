@@ -1,3 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   command = "npm run build"
   publish = "dist"
@@ -13,6 +15,12 @@
 
 # Functions declare their own /api/* routes (export const config = { path }), and
 # function routing runs before redirects, so this SPA fallback never sees /api.
+# A script from an older deploy is gone: say so, instead of answering with the page below.
+[[redirects]]
+  from = "/assets/*"
+  to = "/index.html"
+  status = 404
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

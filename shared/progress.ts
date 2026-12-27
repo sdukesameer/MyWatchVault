@@ -169,6 +169,40 @@ export function mergeSeasons(
   return { seasons: merged, gainedEpisodes: gained }
 }
 
+type Identity = Pick<Title, 'title' | 'kind' | 'year' | 'tmdbId' | 'tmdbType' | 'anilistId'>
+
+/**
+ * Whether two entries are the same work. Catalogue ids decide when both sides have them; otherwise
+ * the name, unless one is a film and the other a series or their years are apart. A name alone would
+ * mix up remakes, like the One Piece anime and the live-action series.
+ */
+export function sameWork(a: Identity, b: Identity): boolean {
+  const tmdb = a.tmdbId && b.tmdbId && a.tmdbType === b.tmdbType
+  const ani = a.anilistId && b.anilistId
+  if ((tmdb && a.tmdbId === b.tmdbId) || (ani && a.anilistId === b.anilistId)) return true
+  if (tmdb || ani) return false
+  if (a.year && b.year && Math.abs(a.year - b.year) > 1) return false
+  return isEpisodic(a.kind) === isEpisodic(b.kind) && titleKey(a.title) === titleKey(b.title)
+}
+
+/** Finds the vault's own copy of a work quickly, by the same rule as `sameWork`. */
+export function workIndex<T extends Identity>(titles: T[]) {
+  const byId = new Map<string, T>()
+  const byName = new Map<string, T[]>()
+  const idsOf = (t: Identity) => [t.tmdbId && `tmdb:${t.tmdbType}:${t.tmdbId}`, t.anilistId && `anilist:${t.anilistId}`].filter((k) => typeof k === 'string')
+  const add = (t: T) => {
+    for (const k of idsOf(t)) if (!byId.has(k)) byId.set(k, t)
+    const name = titleKey(t.title)
+    byName.set(name, [...(byName.get(name) ?? []), t])
+  }
+  titles.forEach(add)
+  return {
+    add,
+    find: (c: Identity): T | undefined =>
+      idsOf(c).map((k) => byId.get(k)).find(Boolean) ?? byName.get(titleKey(c.title))?.find((t) => sameWork(t, c)),
+  }
+}
+
 /** Case/punctuation-insensitive key for matching titles across sources. Keeps every script: an a-z filter gave all Japanese, Hindi or Bangla titles the same empty key. */
 export const titleKey = (s: string) =>
   s

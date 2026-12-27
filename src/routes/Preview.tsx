@@ -1,12 +1,14 @@
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Loader2 } from 'lucide-react'
+import { CalendarClock, Loader2, WifiOff } from 'lucide-react'
 import type { Candidate, Kind } from '@shared/types'
-import { toKind } from '@shared/normalize'
+import { toKind, toYear } from '@shared/normalize'
 import { AddButton, useOwned } from '@/components/Cards'
 import { Poster } from '@/components/Poster'
+import { Empty } from '@/components/ui'
 import { api } from '@/lib/api'
 import { countdown, plural, relativeDay } from '@/lib/format'
+import { usePageTitle } from '@/lib/scroll'
 import { Header, MetaRow, SimilarRail } from './TitlePage'
 
 /** A catalogue title you don't track yet: everything about it, and Add. */
@@ -21,8 +23,10 @@ export default function Preview() {
     tvmazeId: num('tvmazeId'),
     kind: toKind(p.get('kind')) as Kind,
   } as const
-  const owned = useOwned()({ ...ref, title: p.get('title') ?? '' })
+  const owned = useOwned()({ ...ref, title: p.get('title') ?? '', year: toYear(p.get('year')) })
   const q = useQuery({ queryKey: ['details', ref], queryFn: () => api.details(ref), staleTime: 15 * 60_000, enabled: !owned })
+
+  usePageTitle(p.get('title') ?? q.data?.title)
 
   if (owned) return <Navigate to={`/title/${owned.id}`} replace />
   if (q.isLoading) {
@@ -32,7 +36,15 @@ export default function Preview() {
       </div>
     )
   }
-  if (!q.data) return <div className="p-10 text-center text-ink-3">Couldn't load that title — the catalogue may be unreachable.</div>
+  if (!q.data) {
+    return (
+      <div className="pt-20 lg:pt-10" role="alert">
+        <Empty icon={<WifiOff className="size-7" />} title="Couldn't load that title" action={<button className="btn-primary" onClick={() => void q.refetch()}>Try again</button>}>
+          The catalogue may be unreachable.
+        </Empty>
+      </div>
+    )
+  }
 
   const d = q.data
   const candidate: Candidate = d

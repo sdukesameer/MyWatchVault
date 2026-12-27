@@ -10,7 +10,7 @@
 import type { Config } from '@netlify/functions'
 import type { Status, Title, TitlePatch } from '../../shared/types.ts'
 import { STATUSES } from '../../shared/types.ts'
-import { applyStatus, titleKey } from '../../shared/progress.ts'
+import { applyStatus, sameWork } from '../../shared/progress.ts'
 import { toTags, toTitle } from '../../shared/normalize.ts'
 import { isEditor, requireEditor, requireReader } from '../lib/auth.ts'
 import { deleteTitles, getTitle, getTitles, listTitles, upsertTitles } from '../lib/db.ts'
@@ -22,12 +22,6 @@ const PATCHABLE: (keyof TitlePatch)[] = [
   'hasNew', 'rewatchCount', 'runtime', 'completedAt',
 ]
 
-function sameTitle(a: Title, b: Title): boolean {
-  if (a.tmdbId && a.tmdbId === b.tmdbId && a.tmdbType === b.tmdbType) return true
-  if (a.anilistId && a.anilistId === b.anilistId) return true
-  return titleKey(a.title) === titleKey(b.title) && a.kind === b.kind && (!a.year || !b.year || a.year === b.year)
-}
-
 async function create(req: Request): Promise<Response> {
   await requireEditor(req)
   const body = await readJson<{ candidate?: unknown; status?: unknown; rating?: unknown }>(req)
@@ -35,7 +29,7 @@ async function create(req: Request): Promise<Response> {
   const base = toTitle({ ...(body.candidate as object), id: undefined, status: body.status, rating: body.rating, addedAt: now, updatedAt: now, syncedAt: null }, now)
   if (!base) throw new HttpError(400, 'invalid_title', 'A title is required.')
 
-  const existing = (await listTitles()).find((t) => sameTitle(t, base))
+  const existing = (await listTitles()).find((t) => sameWork(t, base))
   if (existing) return json({ error: 'duplicate', detail: `“${existing.title}” is already in your vault.`, id: existing.id }, { status: 409 })
 
   // Fill in seasons, artwork and air dates now, so the card is complete the
@@ -80,7 +74,7 @@ async function rematch(req: Request, id: string): Promise<Response> {
   const pick = toTitle({ ...(body.candidate as object), id: undefined, addedAt: now, updatedAt: now, syncedAt: null }, now)
   if (!pick || !(pick.tmdbId || pick.anilistId || pick.tvmazeId)) throw new HttpError(400, 'invalid_candidate', 'Pick a result from the catalogue.')
 
-  const clash = (await listTitles()).find((t) => t.id !== id && sameTitle(t, pick))
+  const clash = (await listTitles()).find((t) => t.id !== id && sameWork(t, pick))
   if (clash) return json({ error: 'duplicate', detail: `“${clash.title}” is already in your vault.`, id: clash.id }, { status: 409 })
 
   let next: Title = {

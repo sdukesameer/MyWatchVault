@@ -8,7 +8,7 @@ import { TitleCard } from '@/components/Cards'
 import { useSearchPalette } from '@/components/SearchPalette'
 import { Empty, EpisodeStrip, Rail } from '@/components/ui'
 import { useTitleActions } from '@/lib/actions'
-import { KIND_LABEL, airTime, countdown, relativeDay } from '@/lib/format'
+import { KIND_LABEL, airTime, countdown, plural, relativeDay } from '@/lib/format'
 import { useTitles } from '@/lib/queries'
 import { airing, availableNow, continueWatching, newEpisodes, recentlyCompleted, watchlist } from '@/lib/select'
 import { cn } from '@/lib/cn'
@@ -77,16 +77,16 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
       <div key={`body-${t.id}`} className="relative flex min-h-[460px] animate-rise items-end gap-8 px-4 pt-28 pb-10 md:min-h-[540px] md:px-8 lg:pt-16">
         <div className="max-w-2xl min-w-0 flex-1">
           <div className="mb-3 text-sm font-medium text-ink-2">{label}</div>
-          <h1 className="font-display text-4xl leading-[1.05] font-medium text-balance wrap-anywhere md:text-6xl">{t.title}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
-            {t.year && <span>{t.year}</span>}
-            <span>{KIND_LABEL[t.kind]}</span>
-            {t.genres.slice(0, 3).map((g) => (
-              <span key={g} className="before:mr-3 before:content-['·']">
-                {g}
-              </span>
-            ))}
-          </div>
+          {/* Long names get a smaller size and four lines at most, so the buttons stay on the first screen. */}
+          <h1
+            className={cn(
+              'line-clamp-4 pb-1 font-display leading-[1.1] font-medium text-balance wrap-anywhere',
+              t.title.length > 48 ? 'text-3xl md:text-5xl' : 'text-4xl md:text-6xl',
+            )}
+          >
+            {t.title}
+          </h1>
+          <div className="mt-3 text-sm text-ink-2">{[t.year, KIND_LABEL[t.kind], ...t.genres.slice(0, 3)].filter(Boolean).join(' · ')}</div>
           {t.overview && <p className="mt-4 line-clamp-2 max-w-xl text-sm wrap-anywhere text-ink-2 md:line-clamp-3 md:text-base">{t.overview}</p>}
 
           {episodic && (
@@ -124,14 +124,17 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
       </div>
 
       {items.length > 1 && (
-        <div className="absolute right-4 bottom-4 flex gap-1.5 md:right-8">
+        <div className="absolute right-2 bottom-1 flex md:right-6">
           {items.map((x, n) => (
             <button
               key={x.id}
               onClick={() => setI(n)}
               aria-label={`Show ${x.title}`}
-              className={cn('h-1.5 rounded-full transition-colors', n === i ? 'w-6 bg-ink' : 'w-1.5 bg-ink/30 hover:bg-ink/60')}
-            />
+              aria-current={n === i}
+              className="group/dot px-[9px] py-3"
+            >
+              <span className={cn('block h-1.5 rounded-full transition-colors', n === i ? 'w-6 bg-ink' : 'w-1.5 bg-ink/30 group-hover/dot:bg-ink/60')} />
+            </button>
           ))}
         </div>
       )}
@@ -152,7 +155,7 @@ function AiringStrip({ items }: { items: Title[] }) {
       {items.map((t) => {
         const ne = t.nextEpisode!
         return (
-          <Link key={t.id} to={`/title/${t.id}`} className="card flex w-72 shrink-0 snap-start items-center gap-3 p-2.5 transition hover:border-line-strong hover:bg-surface-2">
+          <Link key={t.id} to={`/title/${t.id}`} className="card flex w-72 shrink-0 snap-start items-center gap-3 p-2.5 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.98]">
             <Poster src={t.poster} title={t.title} size="w185" className="w-12 shrink-0" rounded="rounded-lg" />
             <div className="min-w-0 flex-1">
               <div className="text-xs font-medium text-ink-2">
@@ -182,7 +185,7 @@ function CardRail({ title, items, action }: { title: string; items: Title[]; act
 }
 
 export default function Home() {
-  const { data: titles = [], isLoading } = useTitles()
+  const { data: titles = [] } = useTitles()
   const openSearch = useSearchPalette()
 
   const sets = useMemo(() => {
@@ -201,14 +204,6 @@ export default function Home() {
       completed: recentlyCompleted(titles),
     }
   }, [titles])
-
-  if (isLoading && !titles.length) {
-    return (
-      <div className="px-4 pt-24 md:px-8 lg:pt-10">
-        <div className="skeleton h-[420px] rounded-2xl" />
-      </div>
-    )
-  }
 
   if (!titles.length) {
     return (
@@ -230,7 +225,8 @@ export default function Home() {
   }
 
   return (
-    <div className="space-y-10">
+    // Without a hero (everything finished) the first rail has to clear the bar floating over it.
+    <div className={cn('space-y-10', !sets.hero.length && 'pt-[calc(4.5rem+env(safe-area-inset-top))] lg:pt-10')}>
       <Hero items={sets.hero} label={sets.heroLabel} />
       <CardRail title="New episodes for you" items={sets.fresh} />
       {sets.airing.length > 0 && <AiringStrip items={sets.airing} />}
@@ -248,7 +244,7 @@ export default function Home() {
       <CardRail title="Recently completed" items={sets.completed} />
       <div className="flex justify-center px-4 pb-4">
         <Link to="/library" className="btn-ghost">
-          <LibraryBig className="size-4" /> Browse all {titles.length} titles
+          <LibraryBig className="size-4" /> {titles.length === 1 ? 'Open your library' : `Browse all ${plural(titles.length, 'title')}`}
         </Link>
       </div>
     </div>

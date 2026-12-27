@@ -59,7 +59,7 @@ export function UnlockProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ requestEdit, openUnlock }}>
       {children}
-      <Sheet open={open} onClose={() => setOpen(false)}>
+      <Sheet open={open} onClose={() => setOpen(false)} label="Unlock editing">
         <form onSubmit={submit} className="p-6 md:p-8">
           <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-selected text-ink-2">
             <KeyRound className="size-5" />
@@ -73,11 +73,13 @@ export function UnlockProvider({ children }: { children: ReactNode }) {
             autoComplete="current-password"
             className="input mt-6"
             placeholder="Passcode"
+            aria-label="Passcode"
+            enterKeyHint="go"
             value={passcode}
             onChange={(e) => setPasscode(e.target.value)}
             aria-invalid={Boolean(error)}
           />
-          {error && <p className="mt-2 text-sm text-dropped">{error}</p>}
+          {error && <p className="mt-2 text-sm text-dropped" role="alert">{error}</p>}
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" className="btn-quiet" onClick={() => setOpen(false)}>
               Not now

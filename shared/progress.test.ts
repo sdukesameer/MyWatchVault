@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Title } from './types.ts'
-import { toTitle, titlesFromBackup, toScore, toGenres } from './normalize.ts'
-import { applyStatus, bumpEpisode, episodeLabel, episodeStrip, markAllWatched, mergeSeasons, nextUp, progress, setWatched, titleKey, unwatchedAired } from './progress.ts'
+import { toTags, toTitle, titlesFromBackup, toScore, toGenres } from './normalize.ts'
+import { applyStatus, bumpEpisode, episodeLabel, episodeStrip, markAllWatched, mergeSeasons, nextUp, progress, sameWork, setWatched, titleKey, unwatchedAired, workIndex } from './progress.ts'
 
 const NOW = '2026-12-18T10:00:00.000Z'
 
@@ -202,5 +202,41 @@ describe('episodeLabel', () => {
   })
   it('shows a year-numbered season as the year', () => {
     expect(episodeLabel({ season: 2004, episode: 1, seasonCount: 20 })).toBe('2004 · E1')
+  })
+})
+
+describe('sameWork', () => {
+  const work = (over: Partial<Title>) => show({ title: 'One Piece', year: 1999, ...over })
+
+  it('tells remakes with the same name apart', () => {
+    expect(sameWork(work({ kind: 'anime-series' }), work({ year: 2023 }))).toBe(false)
+    expect(sameWork(work({ title: 'The Office', year: 2001 }), work({ title: 'The Office', year: 2005 }))).toBe(false)
+    expect(sameWork(work({ tmdbId: 1, tmdbType: 'tv' }), work({ tmdbId: 2, tmdbType: 'tv' }))).toBe(false)
+    expect(sameWork(work({}), work({ kind: 'movie' }))).toBe(false)
+  })
+
+  it('matches by id, or by name when the ids cannot be compared', () => {
+    expect(sameWork(work({ tmdbId: 1, tmdbType: 'tv' }), work({ title: 'Wan Pīsu', tmdbId: 1, tmdbType: 'tv' }))).toBe(true)
+    expect(sameWork(work({ anilistId: 21, kind: 'anime-series' }), work({ title: 'ONE PIECE', tmdbId: 1, tmdbType: 'tv' }))).toBe(true)
+    expect(sameWork(work({}), work({ year: null }))).toBe(true)
+  })
+})
+
+describe('workIndex', () => {
+  const uk = show({ title: 'The Office', year: 2001, tmdbId: 1, tmdbType: 'tv' })
+  const us = show({ title: 'The Office', year: 2005, tmdbId: 2, tmdbType: 'tv' })
+
+  it('finds the right one of two with the same name', () => {
+    const vault = workIndex([uk])
+    expect(vault.find(us)).toBeUndefined()
+    vault.add(us)
+    expect(vault.find(us)).toBe(us)
+    expect(vault.find(show({ title: 'the office', year: 2005 }))).toBe(us)
+  })
+})
+
+describe('toTags', () => {
+  it('keeps every script, and the spelling tags already have', () => {
+    expect(toTags(['アニメ', 'Must Watch', '#sci-fi', '!!'])).toEqual(['アニメ', 'mustwatch', 'sci-fi'])
   })
 })

@@ -42,7 +42,8 @@
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-fade-in: fade-in 0.4s var(--ease-out-expo) both;
-  --animate-rise: rise 0.45s var(--ease-out-expo) both;
+  --animate-rise: rise 0.3s var(--ease-out-expo) both;
+  --animate-pop: pop 0.16s var(--ease-out-expo) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
 
   @keyframes fade-in {
@@ -51,6 +52,10 @@
   }
   @keyframes rise {
     from { opacity: 0; transform: translateY(10px) }
+    to { opacity: 1; transform: none }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.97) }
     to { opacity: 1; transform: none }
   }
   @keyframes shimmer {
@@ -83,6 +88,15 @@
     --color-completed: #0f6630;
     --color-hold: #5c5c61;
     --color-dropped: #ac2226;
+  }
+
+  /* Fades stay, because they explain what changed; movement goes. */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --animate-rise: fade-in 0.2s both;
+      --animate-pop: fade-in 0.12s both;
+      --animate-shimmer: none;
+    }
   }
 
   html {
@@ -122,6 +136,12 @@
   a, button {
     touch-action: manipulation;
   }
+  /* Menus and tabs act like native ones: a long press selects nothing and previews nothing. */
+  nav a, header a {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
   button:disabled {
     cursor: default;
   }
@@ -153,12 +173,6 @@
   padding-top: env(safe-area-inset-top);
 }
 
-/* Long grids: let the browser skip layout for cards far off-screen. */
-@utility cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
-}
-
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition duration-150 select-none disabled:opacity-50 active:scale-[0.97];
 }
@@ -178,7 +192,7 @@
   @apply inline-flex size-10 items-center justify-center rounded-xl text-ink-2 transition hover:bg-hover hover:text-ink active:scale-95 disabled:opacity-60;
 }
 @utility chip {
-  @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-3 py-1.5 text-xs font-medium text-ink-2 transition whitespace-nowrap hover:border-line-strong hover:text-ink;
+  @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-3 py-1.5 text-xs font-medium text-ink-2 transition whitespace-nowrap hover:border-line-strong hover:text-ink active:scale-[0.97];
   &[data-active='true'] {
     @apply border-line-strong bg-selected text-ink;
   }

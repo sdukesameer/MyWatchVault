@@ -75,18 +75,26 @@ export function clientIp(req: Request): string {
 export async function readJson<T>(req: Request, maxBytes = 2_000_000): Promise<T> {
   const text = await req.text()
   if (text.length > maxBytes) throw new HttpError(413, 'too_large')
+  let body: unknown
   try {
-    return JSON.parse(text || '{}') as T
+    body = JSON.parse(text || '{}')
   } catch {
     throw new HttpError(400, 'invalid_json')
   }
+  // `null` and bare values are valid JSON, but every caller reads fields off the body.
+  if (!body || typeof body !== 'object') throw new HttpError(400, 'invalid_json')
+  return body as T
 }
 
 /** Last path segment after a prefix, e.g. ('/api/titles/abc', '/api/titles') → 'abc'. */
 export function pathAfter(req: Request, prefix: string): string {
   const { pathname } = new URL(req.url)
   if (!pathname.startsWith(prefix)) return ''
-  return decodeURIComponent(pathname.slice(prefix.length).replace(/^\/+|\/+$/g, ''))
+  try {
+    return decodeURIComponent(pathname.slice(prefix.length).replace(/^\/+|\/+$/g, ''))
+  } catch {
+    throw new HttpError(400, 'invalid_path')
+  }
 }
 
 /** Runs async work with a cap on concurrency, stopping new work past a deadline. */

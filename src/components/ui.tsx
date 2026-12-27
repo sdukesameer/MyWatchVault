@@ -68,21 +68,29 @@ export function StatusBadge({ status, className }: { status: Status; className?:
 export function Stars({ value, onChange, size = 'size-5', readOnly }: { value: number; onChange?: (n: number) => void; size?: string; readOnly?: boolean }) {
   const [hover, setHover] = useState(0)
   const shown = hover || value
+  const star = (n: number) => <Star key={n} className={cn(size, n <= shown ? 'fill-accent text-accent' : 'text-ink-3')} />
+  // Plain icons: list rows are links and buttons themselves, and controls can't nest.
+  if (readOnly) {
+    return (
+      <span className="inline-flex items-center gap-1" role="img" aria-label={value ? `Rated ${value} of 5` : 'Not rated'}>
+        {[1, 2, 3, 4, 5].map(star)}
+      </span>
+    )
+  }
   return (
-    <div className="inline-flex items-center" onMouseLeave={() => setHover(0)} role={readOnly ? undefined : 'radiogroup'} aria-label="Your rating">
+    <div className="flex items-center" onMouseLeave={() => setHover(0)} role="radiogroup" aria-label="Your rating">
       {[1, 2, 3, 4, 5].map((n) => (
         <button
           key={n}
           type="button"
-          disabled={readOnly}
-          role={readOnly ? undefined : 'radio'}
+          role="radio"
           aria-checked={value === n}
           aria-label={`${n} star${n > 1 ? 's' : ''}`}
-          className="p-0.5"
-          onMouseEnter={() => !readOnly && setHover(n)}
+          className="p-0.5 pointer-coarse:p-1.5"
+          onMouseEnter={() => setHover(n)}
           onClick={() => onChange?.(value === n ? 0 : n)}
         >
-          <Star className={cn(size, n <= shown ? 'fill-accent text-accent' : 'text-ink-3')} />
+          {star(n)}
         </button>
       ))}
     </div>
@@ -145,7 +153,7 @@ export function Popover({
         <div
           ref={panel}
           className={cn(
-            'absolute z-50 mt-2 max-w-[calc(100vw-1rem)] min-w-48 animate-rise rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-xl shadow-black/25',
+            'absolute z-50 mt-2 max-w-[calc(100vw-1rem)] min-w-48 animate-pop rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-xl shadow-black/25',
             align === 'right' ? 'right-0' : 'left-0',
             className,
           )}
@@ -242,13 +250,19 @@ export function Sheet({
   onClose,
   children,
   title,
+  label = title,
   wide,
+  instant,
 }: {
   open: boolean
   onClose: () => void
   children: ReactNode
-  title?: ReactNode
+  title?: string
+  /** Names the dialog for screen readers when it has no title bar. */
+  label?: string
   wide?: boolean
+  /** No entrance: for something opened from the keyboard many times a day. */
+  instant?: boolean
 }) {
   const panel = useRef<HTMLDivElement>(null)
   // Callers pass a new onClose each render; re-running the effect for it would move focus on every keystroke.
@@ -256,7 +270,17 @@ export function Sheet({
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return close()
+      if (e.key !== 'Tab' || !panel.current) return
+      // Tab goes round inside the dialog; the page behind it is out of reach.
+      const stops = [...panel.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select, textarea')].filter((el) => el.offsetParent)
+      const [first, last] = [stops[0], stops[stops.length - 1]]
+      const at = document.activeElement
+      if (!first || (panel.current.contains(at) && at !== (e.shiftKey ? first : last))) return
+      e.preventDefault()
+      ;(e.shiftKey ? last : first).focus()
+    }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('input, button, [tabindex]')?.focus())
@@ -268,12 +292,13 @@ export function Sheet({
   }, [open])
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-sm" onClick={onClose} />
+    <div className="fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={label}>
+      <div className={cn('absolute inset-0 bg-black/60 backdrop-blur-sm', !instant && 'animate-fade-in')} onClick={onClose} />
       <div
         ref={panel}
         className={cn(
-          'relative flex max-h-[92dvh] w-full animate-rise flex-col overflow-hidden rounded-t-2xl border border-line-strong bg-bg-2 shadow-xl shadow-black/25 md:rounded-2xl',
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line-strong bg-bg-2 shadow-xl shadow-black/25 md:rounded-2xl',
+          !instant && 'animate-rise',
           wide ? 'md:max-w-3xl' : 'md:max-w-lg',
         )}
       >
@@ -285,7 +310,7 @@ export function Sheet({
             </button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto pb-safe">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe">{children}</div>
       </div>
     </div>,
     document.body,
@@ -309,6 +334,8 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
             'rounded-lg px-3 py-1.5 text-xs font-medium transition',

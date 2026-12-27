@@ -1,15 +1,13 @@
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChartNoAxesColumn, Compass, House, LibraryBig, Lock, LockOpen, RefreshCw, Search, Settings } from 'lucide-react'
-import { api } from '@/lib/api'
 import { ago } from '@/lib/format'
-import { keys, useSession, useSyncStatus } from '@/lib/queries'
+import { useLock, useSession, useSyncStatus } from '@/lib/queries'
+import { usePageTitle, useScrollMemory } from '@/lib/scroll'
 import { useSync } from '@/lib/sync'
 import { useSearchPalette } from './SearchPalette'
 import { useUnlock } from './Unlock'
 import { Popover, MenuItem } from './ui'
-import { useToast } from './Toast'
 import { cn } from '@/lib/cn'
 
 const NAV = [
@@ -56,8 +54,7 @@ function SyncIndicator() {
 function LockButton() {
   const session = useSession()
   const { openUnlock } = useUnlock()
-  const qc = useQueryClient()
-  const toast = useToast()
+  const lock = useLock()
   if (!session.data?.canLogin) return null
   if (!session.data.editor)
     return (
@@ -68,20 +65,17 @@ function LockButton() {
   return (
     <Popover
       align="right"
-      trigger={({ toggle }) => (
-        <button className="icon-btn text-completed" onClick={toggle} title="Editing unlocked" aria-label="Editing unlocked">
+      trigger={({ open, toggle }) => (
+        <button className="icon-btn text-completed" onClick={toggle} aria-expanded={open} title="Editing unlocked" aria-label="Editing unlocked">
           <LockOpen className="size-[18px]" />
         </button>
       )}
     >
       {(close) => (
         <MenuItem
-          onClick={async () => {
+          onClick={() => {
             close()
-            qc.setQueryData(keys.session, await api.logout())
-            // Re-fetch as a visitor, so private notes leave this device's cache.
-            void qc.invalidateQueries({ queryKey: keys.titles })
-            toast('Locked — this device is read-only now')
+            void lock()
           }}
         >
           Lock this device
@@ -94,7 +88,8 @@ function LockButton() {
 export function Shell({ children }: { children: ReactNode }) {
   const openSearch = useSearchPalette()
   const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo({ top: 0 }) }, [pathname])
+  useScrollMemory()
+  usePageTitle(NAV.find((n) => n.to === pathname)?.label)
   const immersive = pathname.startsWith('/title/') || pathname.startsWith('/preview') || pathname === '/'
 
   return (
@@ -184,7 +179,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function Tab({ to, label, icon: Icon, end }: (typeof NAV)[number]) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => cn('flex flex-col items-center gap-1 py-1.5 text-[11px] font-medium', isActive ? 'text-ink' : 'text-ink-3')}>
+    <NavLink to={to} end={end} className={({ isActive }) => cn('flex flex-col items-center gap-1 py-1.5 text-[11px] font-medium transition-opacity active:opacity-60', isActive ? 'text-ink' : 'text-ink-3')}>
       {({ isActive }) => (
         <>
           <Icon className={cn('size-[22px]', isActive && 'text-accent-ink')} />

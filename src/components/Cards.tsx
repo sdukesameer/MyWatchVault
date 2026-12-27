@@ -2,8 +2,8 @@ import { memo, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, Loader2, Plus, Star } from 'lucide-react'
 import type { Candidate, Title } from '@shared/types'
-import { episodeLabel, isEpisodic, nextUp, progress, titleKey, unwatchedAired } from '@shared/progress'
-import { KIND_LABEL, STATUS_TONE } from '@/lib/format'
+import { episodeLabel, isEpisodic, nextUp, progress, unwatchedAired, workIndex } from '@shared/progress'
+import { KIND_LABEL, STATUS_LABEL, STATUS_TONE } from '@/lib/format'
 import { useTitleActions } from '@/lib/actions'
 import { useAddTitle, useTitles } from '@/lib/queries'
 import { useUnlock } from './Unlock'
@@ -43,7 +43,7 @@ export const TitleCard = memo(function TitleCard({
       <div className="relative">
         <Poster src={t.poster} title={t.title} eager={eager} className="ring-1 ring-line transition-shadow group-hover:ring-line-strong" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 rounded-b-xl bg-gradient-to-t from-black/80 to-transparent" />
-        <span className={cn('absolute top-2 left-2 size-2.5 rounded-full ring-2 ring-black/40 light:ring-white/90', STATUS_TONE[t.status].dot)} title={t.status} />
+        <span className={cn('absolute top-2 left-2 size-2.5 rounded-full ring-2 ring-black/40 light:ring-white/90', STATUS_TONE[t.status].dot)} title={STATUS_LABEL[t.status]} role="img" aria-label={STATUS_LABEL[t.status]} />
         {t.hasNew && !selectable && (
           <span className="absolute top-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white">New</span>
         )}
@@ -61,7 +61,7 @@ export const TitleCard = memo(function TitleCard({
               e.stopPropagation()
               watchNext(t)
             }}
-            className="absolute right-2 bottom-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-black opacity-100 transition hover:bg-white md:group-hover:opacity-100 md:focus:opacity-100 [@media(hover:hover)]:md:opacity-0"
+            className="absolute right-2 bottom-3 flex items-center before:absolute before:-inset-2 gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-black opacity-100 transition hover:bg-white md:group-hover:opacity-100 md:focus:opacity-100 [@media(hover:hover)]:md:opacity-0"
             aria-label={`Watched next episode of ${t.title}`}
           >
             <Plus className="size-3" strokeWidth={3} /> EP
@@ -81,7 +81,7 @@ export const TitleCard = memo(function TitleCard({
         )}
       </div>
       <div className="mt-2.5 px-0.5">
-        <div className="truncate text-sm font-medium">{t.title}</div>
+        <div className="truncate text-sm font-medium" title={t.title}>{t.title}</div>
         <div className="mt-0.5 truncate text-xs text-ink-3">{titleSubline(t)}</div>
       </div>
     </>
@@ -94,7 +94,7 @@ export const TitleCard = memo(function TitleCard({
     )
   }
   return (
-    <Link to={`/title/${t.id}`} className={cn('group block', className)}>
+    <Link to={`/title/${t.id}`} className={cn('group block transition-opacity active:opacity-80', className)}>
       {inner}
     </Link>
   )
@@ -103,18 +103,7 @@ export const TitleCard = memo(function TitleCard({
 /** Finds the tracked title a catalogue candidate corresponds to, if any. */
 export function useOwned() {
   const { data } = useTitles()
-  return useMemo(() => {
-    const byTmdb = new Map<string, Title>()
-    const byAni = new Map<number, Title>()
-    const byKey = new Map<string, Title>()
-    for (const t of data ?? []) {
-      if (t.tmdbId) byTmdb.set(`${t.tmdbType}:${t.tmdbId}`, t)
-      if (t.anilistId) byAni.set(t.anilistId, t)
-      byKey.set(titleKey(t.title), t)
-    }
-    return (c: Pick<Candidate, 'tmdbId' | 'tmdbType' | 'anilistId' | 'title'>) =>
-      (c.tmdbId ? byTmdb.get(`${c.tmdbType}:${c.tmdbId}`) : undefined) ?? (c.anilistId ? byAni.get(c.anilistId) : undefined) ?? byKey.get(titleKey(c.title))
-  }, [data])
+  return useMemo(() => workIndex(data ?? []).find, [data])
 }
 
 export function previewPath(c: Candidate) {
@@ -125,6 +114,7 @@ export function previewPath(c: Candidate) {
   if (c.tvmazeId) p.set('tvmazeId', String(c.tvmazeId))
   p.set('kind', c.kind)
   p.set('title', c.title)
+  if (c.year) p.set('year', String(c.year))
   return `/preview?${p}`
 }
 
@@ -153,8 +143,8 @@ export function AddButton({ candidate, compact }: { candidate: Candidate; compac
       <StatusMenu
         align="right"
         onPick={doAdd}
-        trigger={({ toggle }) => (
-          <button className={cn('btn-primary h-full rounded-l-none border-l border-on-accent/25 px-2', compact && 'btn-sm px-1.5')} disabled={add.isPending} onClick={toggle} aria-label="Add with status">
+        trigger={({ open, toggle }) => (
+          <button className={cn('btn-primary h-full rounded-l-none border-l border-on-accent/25 px-2', compact && 'btn-sm px-1.5')} disabled={add.isPending} onClick={toggle} aria-expanded={open} aria-label="Add with status">
             <ChevronDown className="size-3.5" />
           </button>
         )}
@@ -168,7 +158,7 @@ export function CandidateCard({ candidate: c, className }: { candidate: Candidat
   const owned = useOwned()(c)
   return (
     <div className={cn('group block', className)}>
-      <Link to={owned ? `/title/${owned.id}` : previewPath(c)} className="relative block">
+      <Link to={owned ? `/title/${owned.id}` : previewPath(c)} className="relative block transition-opacity active:opacity-80">
         <Poster src={c.poster} title={c.title} className="ring-1 ring-line transition-shadow group-hover:ring-line-strong" />
         {c.score && (
           <span className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white">
@@ -182,7 +172,7 @@ export function CandidateCard({ candidate: c, className }: { candidate: Candidat
         )}
       </Link>
       <div className="mt-2.5 px-0.5">
-        <div className="truncate text-sm font-medium">{c.title}</div>
+        <div className="truncate text-sm font-medium" title={c.title}>{c.title}</div>
         <div className="mt-0.5 truncate text-xs text-ink-3">{[c.year, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</div>
         {c.reason && <p className="mt-1.5 line-clamp-3 text-xs text-ink-2">{c.reason}</p>}
         <div className="mt-2.5">

@@ -52,7 +52,9 @@ export function toGenres(v: unknown): string[] {
 
 export function toTags(v: unknown): string[] {
   const list = Array.isArray(v) ? v : str(v, 1000).split(',')
-  return [...new Set(list.map((t) => str(t, 30).toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 20)
+  // Letters of any script count: an a-z filter silently threw away tags like "アニメ".
+  const clean = (t: unknown) => str(t, 30).toLowerCase().replace(/[^\p{L}\p{M}\p{N}-]/gu, '')
+  return [...new Set(list.map(clean).filter(Boolean))].slice(0, 20)
 }
 
 /** The title page draws a button per episode, so a mistyped count must not be able to freeze it. */

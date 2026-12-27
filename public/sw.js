@@ -12,7 +12,7 @@
  *  - Push: shows episode alerts and daily summaries; tapping one opens the
  *    title (or the calendar), reusing an open window when there is one.
  */
-const VERSION = 'v4'
+const VERSION = 'v5'
 const SHELL = `wv-shell-${VERSION}`
 const ASSETS = `wv-assets-${VERSION}`
 
@@ -57,7 +57,8 @@ self.addEventListener('fetch', (e) => {
           hit ||
           fetch(req)
             .then((res) => {
-              if (res.ok) {
+              // Never keep a page answered in place of a missing script.
+              if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
                 const copy = res.clone()
                 caches.open(ASSETS).then((c) => c.put(req, copy))
               }
