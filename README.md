@@ -2,6 +2,8 @@
 
 A personal tracker for anime, series and movies: what you've watched, where you are, and what to watch next. Installable as an app on phone and desktop.
 
+Picking up development, by hand or with an AI assistant? Start with [HANDOFF.md](HANDOFF.md).
+
 ## What it does
 
 - **Home** — a hero carousel of what you're part-way through, then rails for new episodes, ready-to-watch, airing this week, your watchlist and recently finished.
