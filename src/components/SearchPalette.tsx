@@ -50,9 +50,8 @@ type Row = { type: 'owned'; id: string } | { type: 'candidate'; c: Candidate } |
 
 function Palette({ initial, close }: { initial: string; close: () => void }) {
   const [q, setQ] = useState(initial)
-  const [results, setResults] = useState<Candidate[]>([])
-  const [state, setState] = useState<'idle' | 'loading' | 'error' | 'locked'>('idle')
-  const [errorText, setErrorText] = useState('')
+  // The last search that finished. Its results stay on screen while the next one loads.
+  const [answer, setAnswer] = useState<{ query: string; results: Candidate[]; error?: string } | null>(null)
   const [cursor, setCursor] = useState(0)
   const [manualKind, setManualKind] = useState<Kind>('series')
   const editor = useEditor()
@@ -70,28 +69,20 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
     return titles.filter((t) => titleKey(t.title).includes(k)).slice(0, 5)
   }, [query, titles])
 
+  const results = (query.length >= 2 && answer?.results) || []
+  const state = query.length < 2 ? 'idle' : !editor ? 'locked' : answer?.query !== query ? 'loading' : answer.error ? 'error' : 'idle'
+
   useEffect(() => {
-    if (query.length < 2) {
-      setResults([])
-      setState('idle')
-      return
-    }
-    if (!editor) {
-      setState('locked')
-      return
-    }
+    if (query.length < 2 || !editor) return
     const ctl = new AbortController()
-    setState('loading')
     const timer = setTimeout(async () => {
       try {
         const r = await api.search(query, ctl.signal)
-        setResults(r)
-        setState('idle')
+        setAnswer({ query, results: r })
         setCursor(0)
       } catch (err) {
         if (ctl.signal.aborted) return
-        setErrorText(err instanceof ApiError ? err.message : 'Search failed')
-        setState('error')
+        setAnswer((a) => ({ query, results: a?.results ?? [], error: err instanceof ApiError ? err.message : 'Search failed' }))
       }
     }, 280)
     return () => {
@@ -130,7 +121,10 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
         <input
           autoFocus
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value)
+            if (e.target.value.trim().length < 2) setAnswer(null)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault()
@@ -187,7 +181,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
         )}
         {state === 'error' && (
           <div className="flex items-center gap-3 p-4 text-sm text-dropped">
-            <WifiOff className="size-4" /> {errorText}
+            <WifiOff className="size-4" /> {answer?.error}
           </div>
         )}
         {state === 'loading' && !results.length && (

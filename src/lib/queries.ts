@@ -89,8 +89,9 @@ export function useUpdateTitle() {
       setTitles((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: new Date().toISOString() } : t)))
       return { before }
     },
-    onError: (err, _v, ctx) => {
-      if (ctx?.before) qc.setQueryData(keys.titles, ctx.before)
+    onError: (err, { id }, ctx) => {
+      const before = ctx?.before?.find((t) => t.id === id)
+      if (before) setTitles((ts) => ts.map((t) => (t.id === id ? before : t)))
       toast(err instanceof ApiError ? err.message : 'Could not save that change', { tone: 'error' })
     },
     onSuccess: (title) => setTitles((ts) => ts.map((t) => (t.id === title.id ? title : t))),
@@ -123,7 +124,8 @@ export function useDeleteTitle() {
       return { before }
     },
     onError: (err, _id, ctx) => {
-      if (ctx?.before) qc.setQueryData(keys.titles, ctx.before)
+      const { before } = ctx ?? {}
+      if (before) setTitles(() => before)
       toast(err instanceof ApiError ? err.message : 'Could not remove it', { tone: 'error' })
     },
   })

@@ -41,7 +41,7 @@ export default function Preview() {
   return (
     <div className="pb-8">
       <Header art={d} poster={<Poster src={d.poster} title={d.title} size="w500" eager className="shadow-xl shadow-black/30 ring-1 ring-line" />}>
-        <h1 className="font-display text-3xl leading-tight font-medium text-balance md:text-5xl">{d.title}</h1>
+        <h1 className="font-display text-3xl leading-tight font-medium text-balance wrap-anywhere md:text-5xl">{d.title}</h1>
         <MetaRow c={d} runtime={d.runtime} airStatus={d.airStatus} />
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <AddButton candidate={candidate} />
@@ -62,7 +62,7 @@ export default function Preview() {
       {d.overview && (
         <section className="mt-10 px-4 md:px-8">
           <h2 className="section-title mb-2">Overview</h2>
-          <p className="max-w-3xl leading-relaxed whitespace-pre-line text-ink-2">{d.overview}</p>
+          <p className="max-w-3xl leading-relaxed wrap-anywhere whitespace-pre-line text-ink-2">{d.overview}</p>
         </section>
       )}
       <SimilarRail c={d} />

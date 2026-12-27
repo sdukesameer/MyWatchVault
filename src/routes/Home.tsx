@@ -75,9 +75,9 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
       <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/40 to-transparent" />
 
       <div key={`body-${t.id}`} className="relative flex min-h-[460px] animate-rise items-end gap-8 px-4 pt-28 pb-10 md:min-h-[540px] md:px-8 lg:pt-16">
-        <div className="max-w-2xl flex-1">
+        <div className="max-w-2xl min-w-0 flex-1">
           <div className="mb-3 text-sm font-medium text-ink-2">{label}</div>
-          <h1 className="font-display text-4xl leading-[1.05] font-medium text-balance md:text-6xl">{t.title}</h1>
+          <h1 className="font-display text-4xl leading-[1.05] font-medium text-balance wrap-anywhere md:text-6xl">{t.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
             {t.year && <span>{t.year}</span>}
             <span>{KIND_LABEL[t.kind]}</span>
@@ -87,7 +87,7 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
               </span>
             ))}
           </div>
-          {t.overview && <p className="mt-4 line-clamp-2 max-w-xl text-sm text-ink-2 md:line-clamp-3 md:text-base">{t.overview}</p>}
+          {t.overview && <p className="mt-4 line-clamp-2 max-w-xl text-sm wrap-anywhere text-ink-2 md:line-clamp-3 md:text-base">{t.overview}</p>}
 
           {episodic && (
             <div className="mt-5 max-w-sm">

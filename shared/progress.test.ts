@@ -180,6 +180,17 @@ describe('normalize (v1 data)', () => {
   it('titleKey ignores case, accents and punctuation', () => {
     expect(titleKey('Pokémon: The Movie!')).toBe(titleKey('pokemon the movie'))
   })
+
+  it('titleKey tells titles in other scripts apart', () => {
+    expect(titleKey('鬼滅の刃')).not.toBe(titleKey('呪術廻戦'))
+    expect(titleKey('पंचायत')).not.toBe(titleKey('मिर्ज़ापुर'))
+    expect(titleKey('鬼滅の刃！')).toBe(titleKey('鬼滅の刃'))
+  })
+
+  it('caps a mistyped episode count', () => {
+    const t = toTitle({ title: 'A', kind: 'series', seasons: [{ number: 1, watched: 0, total: 999_999_999 }] }, NOW)
+    expect(t?.seasons[0].total).toBe(10_000)
+  })
 })
 
 describe('episodeLabel', () => {

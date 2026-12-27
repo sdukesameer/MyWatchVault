@@ -169,11 +169,11 @@ export function mergeSeasons(
   return { seasons: merged, gainedEpisodes: gained }
 }
 
-/** Case/punctuation-insensitive key for matching titles across sources. */
+/** Case/punctuation-insensitive key for matching titles across sources. Keeps every script: an a-z filter gave all Japanese, Hindi or Bangla titles the same empty key. */
 export const titleKey = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, '') || s.trim().toLowerCase()

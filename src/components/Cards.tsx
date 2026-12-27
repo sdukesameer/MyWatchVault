@@ -61,7 +61,7 @@ export const TitleCard = memo(function TitleCard({
               e.stopPropagation()
               watchNext(t)
             }}
-            className="absolute right-2 bottom-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-black opacity-100 transition hover:bg-white md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
+            className="absolute right-2 bottom-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-black opacity-100 transition hover:bg-white md:group-hover:opacity-100 md:focus:opacity-100 [@media(hover:hover)]:md:opacity-0"
             aria-label={`Watched next episode of ${t.title}`}
           >
             <Plus className="size-3" strokeWidth={3} /> EP

@@ -53,6 +53,14 @@ export default function Library() {
     setParams(next, { replace: true })
     setShown(PAGE)
   }
+  // One update: two set() calls would each start from the same params, and the second would undo the first.
+  const clearFilters = () => {
+    const next = new URLSearchParams(params)
+    next.delete('genre')
+    next.delete('rating')
+    setParams(next, { replace: true })
+    setShown(PAGE)
+  }
 
   useEffect(() => { localStorage.setItem('wv2_view', view) }, [view])
 
@@ -117,7 +125,7 @@ export default function Library() {
       </div>
 
       {/* toolbar */}
-      <div className="glass sticky top-0 z-30 -mx-4 mt-5 space-y-3 border-b border-line px-4 py-3 md:-mx-8 md:px-8 lg:top-0">
+      <div className="glass sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 mt-5 space-y-3 border-b border-line px-4 py-3 md:-mx-8 md:px-8 lg:top-0">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-48 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
@@ -181,7 +189,7 @@ export default function Library() {
               <option value="3">★★★ and up</option>
             </select>
             {activeFilters > 0 && (
-              <button className="btn-quiet btn-sm" onClick={() => (set('genre', ''), set('rating', '0'))}>
+              <button className="btn-quiet btn-sm" onClick={clearFilters}>
                 Clear filters
               </button>
             )}
@@ -217,7 +225,7 @@ export default function Library() {
       <div ref={sentinel} className="h-4" />
 
       {selecting && (
-        <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 lg:bottom-6 lg:pl-60">
+        <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 lg:pl-60">
           <div className="flex animate-rise flex-wrap items-center gap-2 rounded-2xl border border-line-strong bg-surface-2 p-2 pl-4 shadow-xl shadow-black/25">
             <span className="text-sm font-medium">{selected.size} selected</span>
             <button className="btn-quiet btn-sm" onClick={() => setSelected(new Set(visible.map((t) => t.id)))}>

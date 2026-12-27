@@ -19,6 +19,9 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       retry: (n, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && n < 2,
     },
+    // Try even when offline: an edit that fails and rolls back beats one that looks saved
+    // and is lost when the app closes.
+    mutations: { networkMode: 'always' },
   },
 })
 

@@ -37,7 +37,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       {children}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-20 z-[100] flex flex-col items-center gap-2 px-4 md:bottom-6"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[100] flex flex-col items-center gap-2 px-4 lg:bottom-6"
         aria-live="polite"
       >
         {items.map((t) => (
@@ -52,7 +52,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             ) : (
               <Info className="size-4 shrink-0 text-ink-3" />
             )}
-            <span className="min-w-0 flex-1">{t.message}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{t.message}</span>
             {t.action && (
               <button
                 className="rounded-lg px-2.5 py-1 text-xs font-medium text-accent-ink hover:bg-hover"

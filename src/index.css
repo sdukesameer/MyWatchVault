@@ -115,6 +115,12 @@
   }
   button {
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* No double-tap zoom on controls, so repeated taps (stars, episodes) register at once. */
+  a, button {
+    touch-action: manipulation;
   }
   button:disabled {
     cursor: default;

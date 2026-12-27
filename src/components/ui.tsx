@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight, Star, X } from 'lucide-react'
 import type { Status, Title } from '@shared/types'
@@ -251,10 +251,12 @@ export function Sheet({
   wide?: boolean
 }) {
   const panel = useRef<HTMLDivElement>(null)
+  // Callers pass a new onClose each render; re-running the effect for it would move focus on every keystroke.
+  const close = useEffectEvent(onClose)
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('input, button, [tabindex]')?.focus())
@@ -263,7 +265,7 @@ export function Sheet({
       document.body.style.overflow = ''
       prev?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true">

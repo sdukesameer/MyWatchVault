@@ -38,7 +38,13 @@ function Columns({ data }: { data: { label: string; value: number; hint: string 
               style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value ? 3 : 0 }}
             />
             {(hover === i || (hover === null && i === peak && d.value > 0)) && (
-              <div className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-surface-2 px-2 py-1 text-[11px] font-medium whitespace-nowrap ring-1 ring-line">
+              <div
+                className={cn(
+                  'absolute bottom-full mb-1 rounded-md bg-surface-2 px-2 py-1 text-[11px] font-medium whitespace-nowrap ring-1 ring-line',
+                  // Near an edge it lines up with its bar, so it never runs off a phone screen.
+                  i < data.length / 3 ? 'left-0' : i >= (data.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2',
+                )}
+              >
                 {d.hint}
               </div>
             )}

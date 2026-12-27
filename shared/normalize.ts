@@ -55,6 +55,10 @@ export function toTags(v: unknown): string[] {
   return [...new Set(list.map((t) => str(t, 30).toLowerCase().replace(/[^a-z0-9-]/g, '')).filter(Boolean))].slice(0, 20)
 }
 
+/** The title page draws a button per episode, so a mistyped count must not be able to freeze it. */
+export const MAX_EPISODES = 10_000
+const episodes = (v: unknown) => Math.min(posInt(v) ?? 0, MAX_EPISODES)
+
 export function toSeasons(v: unknown): Season[] {
   if (!Array.isArray(v)) return []
   const byNumber = new Map<number, Season>()
@@ -63,11 +67,11 @@ export function toSeasons(v: unknown): Season[] {
     const r = raw as Record<string, unknown>
     const number = posInt(r.number)
     if (!number || byNumber.has(number)) continue
-    const total = posInt(r.total) ?? 0
-    const watchedRaw = posInt(r.watched) ?? 0
+    const total = episodes(r.total)
+    const watchedRaw = episodes(r.watched)
     const season: Season = { number, total, watched: total ? Math.min(watchedRaw, total) : watchedRaw }
     const aired = Number(r.aired)
-    if (Number.isFinite(aired) && aired >= 0 && aired !== total) season.aired = Math.floor(aired)
+    if (Number.isFinite(aired) && aired >= 0 && aired !== total) season.aired = Math.min(Math.floor(aired), MAX_EPISODES)
     byNumber.set(number, season)
   }
   return [...byNumber.values()].sort((a, b) => a.number - b.number)

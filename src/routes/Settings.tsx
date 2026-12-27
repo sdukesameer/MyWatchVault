@@ -48,7 +48,7 @@ const LEAD_OPTIONS: { value: string; label: string }[] = [
 
 function Notifications() {
   const toast = useToast()
-  const support = useMemo(pushSupport, [])
+  const support = useMemo(() => pushSupport(), [])
   const [sub, setSub] = useState<PushSubscription | null>(null)
   const [checked, setChecked] = useState(false)
   const [prefs, setPrefs] = useState<PushPrefs>(savedPrefs)
@@ -474,6 +474,8 @@ export default function Settings() {
             className="btn-ghost"
             onClick={async () => {
               qc.setQueryData(keys.session, await api.logout())
+              // Re-fetch as a visitor, so private notes leave this device's cache.
+              void qc.invalidateQueries({ queryKey: keys.titles })
               toast('Locked on this device')
             }}
           >

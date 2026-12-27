@@ -68,6 +68,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const last = status.data.lastSync ? Date.parse(status.data.lastSync) : 0
     if (status.data.stale > 0 && Date.now() - last > AUTO_SYNC_AFTER_MS) {
       autoRan.current = true
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- starts one network job per app open (autoRan guards it), and the spinner must show as it starts
       void run({ quiet: true })
     }
   }, [editor, status.data, run])

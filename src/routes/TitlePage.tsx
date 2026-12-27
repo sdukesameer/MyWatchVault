@@ -5,6 +5,7 @@ import {
   ArrowLeft, CalendarClock, Check, ChevronDown, Clock, ExternalLink, Link2, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Search, Star, Trash2, X,
 } from 'lucide-react'
 import type { Candidate, Season, Title } from '@shared/types'
+import { MAX_EPISODES } from '@shared/normalize'
 import { airedIn, episodeLabel, isEpisodic, markAllWatched, nextUp, setWatched, totalCount, watchedCount } from '@shared/progress'
 import { Backdrop, Poster } from '@/components/Poster'
 import { CandidateCard } from '@/components/Cards'
@@ -84,7 +85,6 @@ function SeasonTracker({ t }: { t: Title }) {
   const seasons = [...t.seasons].sort((a, b) => a.number - b.number)
   const current = nextUp(t)?.season ?? seasons[seasons.length - 1]?.number ?? 1
   const [active, setActive] = useState(current)
-  useEffect(() => { setActive(current) }, [t.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const s = seasons.find((x) => x.number === active) ?? seasons[0]
   if (!s) return null
 
@@ -161,11 +161,12 @@ function SeasonTracker({ t }: { t: Title }) {
           <input
             type="number"
             min={0}
+            max={MAX_EPISODES}
             className="input w-20 py-1.5 text-xs"
             defaultValue={s.total || ''}
             key={`${t.id}-${s.number}-${s.total}`}
             onBlur={(e) => {
-              const total = Math.max(0, Math.floor(Number(e.target.value) || 0))
+              const total = Math.min(MAX_EPISODES, Math.max(0, Math.floor(Number(e.target.value) || 0)))
               if (total !== s.total) editSeasons(t.seasons.map((x) => (x.number === s.number ? { ...x, total, watched: total ? Math.min(x.watched, total) : x.watched, aired: undefined } : x)))
             }}
           />
@@ -338,7 +339,7 @@ export default function TitlePage() {
     <div className="pb-8">
       <Header art={t} poster={<Poster src={t.poster} title={t.title} size="w500" eager className="shadow-xl shadow-black/30 ring-1 ring-line" />}>
         {t.hasNew && <span className="mb-3 inline-flex rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium">New episodes</span>}
-        <h1 className="font-display text-3xl leading-tight font-medium text-balance md:text-5xl">{t.title}</h1>
+        <h1 className="font-display text-3xl leading-tight font-medium text-balance wrap-anywhere md:text-5xl">{t.title}</h1>
         <MetaRow c={t} runtime={t.runtime} airStatus={t.airStatus} />
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -431,10 +432,10 @@ export default function TitlePage() {
           {t.overview && (
             <section>
               <h2 className="section-title mb-2">Overview</h2>
-              <p className="max-w-3xl leading-relaxed whitespace-pre-line text-ink-2">{t.overview}</p>
+              <p className="max-w-3xl leading-relaxed wrap-anywhere whitespace-pre-line text-ink-2">{t.overview}</p>
             </section>
           )}
-          {episodic && <SeasonTracker t={t} />}
+          {episodic && <SeasonTracker key={t.id} t={t} />}
           <Notes t={t} />
         </div>
         <aside className="space-y-6">

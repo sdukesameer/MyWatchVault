@@ -112,6 +112,30 @@ export async function upsertTitles(titles: Title[], c?: Client): Promise<void> {
   }
 }
 
+/**
+ * Saves refreshed titles, except any edited or removed since they were read. The check is part
+ * of the write, so an edit landing at the same moment is never overwritten. Returns the ids saved.
+ */
+export async function saveRefreshed(titles: Title[]): Promise<Set<string>> {
+  const saved = new Set<string>()
+  if (!titles.length) return saved
+  const c = await db()
+  for (let i = 0; i < titles.length; i += 200) {
+    const chunk = titles.slice(i, i + 200)
+    const res = await c.batch(
+      chunk.map((t) => ({
+        sql: 'UPDATE titles SET data = ?, status = ?, kind = ?, synced_at = ? WHERE id = ? AND updated_at = ?',
+        args: [JSON.stringify(t), t.status, t.kind, t.syncedAt, t.id, t.updatedAt],
+      })),
+      'write',
+    )
+    res.forEach((r, n) => {
+      if (r.rowsAffected) saved.add(chunk[n].id)
+    })
+  }
+  return saved
+}
+
 function parseRow(data: unknown): Title | null {
   if (typeof data !== 'string') return null
   try {

@@ -8,7 +8,7 @@
 import type { SyncReport, Title } from '../../shared/types.ts'
 import { isEpisodic, mergeSeasons, unwatchedAired } from '../../shared/progress.ts'
 import { detailsFor } from './catalog.ts'
-import { countStale, staleTitles, upsertTitles } from './db.ts'
+import { countStale, saveRefreshed, staleTitles } from './db.ts'
 import { mapLimit } from './http.ts'
 
 /** How old a title's metadata may get before the background sync refreshes it. */
@@ -63,12 +63,15 @@ export async function refreshBatch(opts: { budgetMs: number; limit: number; titl
 
   const results = await mapLimit(batch, 6, (t) => refreshTitle(t, now), deadline)
   const done = results.filter((r): r is { title: Title; gained: boolean } => Boolean(r))
-  await upsertTitles(done.map((r) => r.title))
+  // The lookups take seconds and rows are written whole, so a title edited or removed
+  // meanwhile is left alone: it stays stale, and the next pass refreshes it.
+  const saved = await saveRefreshed(done.map((r) => r.title))
+  const unchanged = done.filter((r) => saved.has(r.title.id))
 
   return {
     checked: done.length,
-    updated: done.length,
-    newContent: done.filter((r) => r.gained).map((r) => r.title.title),
+    updated: unchanged.length,
+    newContent: unchanged.filter((r) => r.gained).map((r) => r.title.title),
     remaining: opts.titles ? batch.length - done.length : await countStale(cutoff),
   }
 }
