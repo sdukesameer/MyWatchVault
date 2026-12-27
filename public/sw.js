@@ -79,7 +79,8 @@ self.addEventListener('push', (e) => {
       body: data.body || '',
       tag: data.tag || undefined,
       icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      // Android draws only the badge's transparency, so it needs its own one-colour image.
+      badge: '/icons/badge-96.png',
       data: { url: typeof data.url === 'string' && /^\/(?!\/)/.test(data.url) ? data.url : '/' },
     }),
   )

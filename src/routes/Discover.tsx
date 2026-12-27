@@ -9,7 +9,6 @@ import { Rail } from '@/components/ui'
 import { ApiError, api } from '@/lib/api'
 import { ago } from '@/lib/format'
 import { useEditor, useTitles } from '@/lib/queries'
-import { cn } from '@/lib/cn'
 
 const FOCUS = [
   { value: 'any', label: 'Anything' },
@@ -109,7 +108,6 @@ function BecauseYouLoved({ t }: { t: Title }) {
 
 export default function Discover() {
   const { data: titles = [] } = useTitles()
-  const owned = useOwned()
   const trending = useQuery({ queryKey: ['trending'], queryFn: api.trending, staleTime: 3 * 60 * 60_000 })
 
   // Seeds for "because you loved": recent 5★ first, then 4★, from titles with catalogue ids.
@@ -133,14 +131,14 @@ export default function Discover() {
       {trending.data && trending.data.tmdb.length > 0 && (
         <Rail title="Trending this week">
           {trending.data.tmdb.map((c) => (
-            <CandidateCard key={`t${c.tmdbType}${c.tmdbId}`} candidate={c} className={cn('w-36 shrink-0 snap-start md:w-40', owned(c) && 'opacity-60')} />
+            <CandidateCard key={`t${c.tmdbType}${c.tmdbId}`} candidate={c} className="w-36 shrink-0 snap-start md:w-40" />
           ))}
         </Rail>
       )}
       {trending.data && trending.data.anime.length > 0 && (
         <Rail title="Trending anime">
           {trending.data.anime.map((c) => (
-            <CandidateCard key={`a${c.anilistId}`} candidate={c} className={cn('w-36 shrink-0 snap-start md:w-40', owned(c) && 'opacity-60')} />
+            <CandidateCard key={`a${c.anilistId}`} candidate={c} className="w-36 shrink-0 snap-start md:w-40" />
           ))}
         </Rail>
       )}
