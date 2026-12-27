@@ -31,6 +31,20 @@ export function progress(t: Pick<Title, 'seasons' | 'kind' | 'status'>): number 
   return Math.min(1, watchedCount(t) / total)
 }
 
+export type EpisodeState = 'watched' | 'aired' | 'unaired'
+
+/**
+ * One state per episode, in order, for drawing progress as ticks. Null when
+ * that can't be drawn honestly: films, an unknown season length, or more than
+ * `max` episodes.
+ */
+export function episodeStrip(t: Pick<Title, 'seasons' | 'kind'>, max: number): EpisodeState[] | null {
+  if (!isEpisodic(t.kind) || !t.seasons.length || t.seasons.some((s) => !int(s.total)) || totalCount(t) > max) return null
+  return [...t.seasons]
+    .sort((a, b) => a.number - b.number)
+    .flatMap((s) => Array.from({ length: int(s.total) }, (_, i): EpisodeState => (i < int(s.watched) ? 'watched' : i < airedIn(s) ? 'aired' : 'unaired')))
+}
+
 /** The next episode to watch, or null when everything released is watched. */
 export function nextUp(t: Pick<Title, 'seasons' | 'kind'>): { season: number; episode: number; seasonCount: number } | null {
   if (!isEpisodic(t.kind)) return null

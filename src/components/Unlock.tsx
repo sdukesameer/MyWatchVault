@@ -61,10 +61,10 @@ export function UnlockProvider({ children }: { children: ReactNode }) {
       {children}
       <Sheet open={open} onClose={() => setOpen(false)}>
         <form onSubmit={submit} className="p-6 md:p-8">
-          <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-brand text-white shadow-lg shadow-accent/30">
+          <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-selected text-ink-2">
             <KeyRound className="size-5" />
           </div>
-          <h2 className="font-display text-2xl font-semibold">Unlock editing</h2>
+          <h2 className="font-display text-2xl font-medium">Unlock editing</h2>
           <p className="mt-1.5 text-sm text-ink-2">
             Anyone can browse this vault. Enter your passcode to track, rate and add titles — this device stays unlocked for 30 days.
           </p>

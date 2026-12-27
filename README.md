@@ -18,7 +18,7 @@ A personal tracker for anime, series and movies: what you've watched, where you 
 
 ## Why the artwork is reliable now
 
-v1 never stored posters. The browser re-guessed them by title on every visit against keyless APIs, and a single failed lookup was remembered as "no artwork". v2 resolves each title **on the server by its exact ID** (TMDB, AniList, TVmaze) and **stores** the poster and backdrop with the title. The client shows the image at the size it is drawn, over a generated gradient cover, so a slow or missing image never leaves a broken box. Titles are refreshed every hour in the background.
+v1 never stored posters. The browser re-guessed them by title on every visit against keyless APIs, and a single failed lookup was remembered as "no artwork". v2 resolves each title **on the server by its exact ID** (TMDB, AniList, TVmaze) and **stores** the poster and backdrop with the title. The client shows the image at the size it is drawn, over a plain cover with its name, so a slow or missing image never leaves a broken box. Titles are refreshed every hour in the background.
 
 ## Architecture
 

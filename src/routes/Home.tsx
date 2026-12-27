@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CalendarDays, Info, LibraryBig, Plus, Search, Sparkles, Upload } from 'lucide-react'
+import { ArrowRight, CalendarDays, Info, LibraryBig, Plus, Search, Upload } from 'lucide-react'
 import type { Title } from '@shared/types'
-import { episodeLabel, isEpisodic, nextUp, progress, seasonTag, watchedCount, totalCount } from '@shared/progress'
+import { episodeLabel, isEpisodic, nextUp, seasonTag, watchedCount, totalCount } from '@shared/progress'
 import { Backdrop, Poster } from '@/components/Poster'
 import { TitleCard } from '@/components/Cards'
 import { useSearchPalette } from '@/components/SearchPalette'
-import { Empty, ProgressBar, Rail } from '@/components/ui'
+import { Empty, EpisodeStrip, Rail } from '@/components/ui'
 import { useTitleActions } from '@/lib/actions'
 import { KIND_LABEL, airTime, countdown, relativeDay } from '@/lib/format'
 import { useTitles } from '@/lib/queries'
@@ -34,7 +34,6 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
 
   if (!t) return null
   const next = nextUp(t)
-  const p = progress(t)
   const episodic = isEpisodic(t.kind)
 
   return (
@@ -77,10 +76,8 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
 
       <div key={`body-${t.id}`} className="relative flex min-h-[460px] animate-rise items-end gap-8 px-4 pt-28 pb-10 md:min-h-[540px] md:px-8 lg:pt-16">
         <div className="max-w-2xl flex-1">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface/60 px-3 py-1 text-xs font-semibold text-ink backdrop-blur">
-            <span className="size-1.5 animate-pulse rounded-full bg-accent-2" /> {label}
-          </div>
-          <h1 className="font-display text-4xl leading-[1.05] font-bold text-balance md:text-6xl">{t.title}</h1>
+          <div className="mb-3 text-sm font-medium text-ink-2">{label}</div>
+          <h1 className="font-display text-4xl leading-[1.05] font-medium text-balance md:text-6xl">{t.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
             {t.year && <span>{t.year}</span>}
             <span>{KIND_LABEL[t.kind]}</span>
@@ -95,17 +92,17 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
           {episodic && (
             <div className="mt-5 max-w-sm">
               <div className="mb-1.5 flex justify-between text-xs text-ink-2">
-                <span className="font-semibold text-ink">{next ? `Up next · ${episodeLabel(next)}` : 'All caught up'}</span>
+                <span className="font-medium text-ink">{next ? `Up next · ${episodeLabel(next)}` : 'All caught up'}</span>
                 <span>
                   {watchedCount(t)}/{totalCount(t) || '?'} episodes
                 </span>
               </div>
-              <ProgressBar value={p} className="h-1.5" />
+              <EpisodeStrip title={t} max={40} className="h-2" />
             </div>
           )}
           {t.nextEpisode && (
             <div className="mt-3 inline-flex items-center gap-2 text-xs text-ink-2">
-              <CalendarDays className="size-3.5 text-accent-ink" />
+              <CalendarDays className="size-3.5 text-ink-3" />
               {t.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${t.nextEpisode.number} airs`} {relativeDay(t.nextEpisode.airingAt).toLowerCase()} · {airTime(t.nextEpisode)}
             </div>
           )}
@@ -113,16 +110,16 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
           <div className="mt-6 flex flex-wrap gap-3">
             {episodic && next && t.status !== 'plan-to-watch' && (
               <button className="btn-primary px-5 py-3" onClick={() => watchNext(t)}>
-                <Plus className="size-4" strokeWidth={3} /> Watched {episodeLabel(next)}
+                <Plus className="size-4" /> Watched {episodeLabel(next)}
               </button>
             )}
-            <Link to={`/title/${t.id}`} className="btn-ghost px-5 py-3 backdrop-blur">
+            <Link to={`/title/${t.id}`} className="btn-ghost px-5 py-3">
               <Info className="size-4" /> Details
             </Link>
           </div>
         </div>
         <Link to={`/title/${t.id}`} className="hidden w-52 shrink-0 xl:block">
-          <Poster src={t.poster} title={t.title} kind={t.kind} size="w500" eager className="shadow-2xl shadow-black/60 ring-1 ring-white/10" />
+          <Poster src={t.poster} title={t.title} size="w500" eager className="shadow-xl shadow-black/30 ring-1 ring-line" />
         </Link>
       </div>
 
@@ -133,7 +130,7 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
               key={x.id}
               onClick={() => setI(n)}
               aria-label={`Show ${x.title}`}
-              className={cn('h-1.5 rounded-full transition-all', n === i ? 'w-6 bg-ink' : 'w-1.5 bg-ink/30 hover:bg-ink/60')}
+              className={cn('h-1.5 rounded-full transition-colors', n === i ? 'w-6 bg-ink' : 'w-1.5 bg-ink/30 hover:bg-ink/60')}
             />
           ))}
         </div>
@@ -156,12 +153,12 @@ function AiringStrip({ items }: { items: Title[] }) {
         const ne = t.nextEpisode!
         return (
           <Link key={t.id} to={`/title/${t.id}`} className="card flex w-72 shrink-0 snap-start items-center gap-3 p-2.5 transition hover:border-line-strong hover:bg-surface-2">
-            <Poster src={t.poster} title={t.title} kind={t.kind} size="w185" className="w-12 shrink-0" rounded="rounded-lg" />
+            <Poster src={t.poster} title={t.title} size="w185" className="w-12 shrink-0" rounded="rounded-lg" />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-bold tracking-wide text-accent-ink uppercase">
+              <div className="text-xs font-medium text-ink-2">
                 {relativeDay(ne.airingAt)} · {airTime(ne)}
               </div>
-              <div className="truncate text-sm font-semibold">{t.title}</div>
+              <div className="truncate text-sm font-medium">{t.title}</div>
               <div className="truncate text-xs text-ink-3">
                 {ne.name === 'Release' ? 'Release day' : `${ne.season ? `${seasonTag(ne.season)} · ` : ''}E${ne.number}`} · {countdown(ne.airingAt)}
               </div>
@@ -208,7 +205,7 @@ export default function Home() {
   if (isLoading && !titles.length) {
     return (
       <div className="px-4 pt-24 md:px-8 lg:pt-10">
-        <div className="skeleton h-[420px] rounded-3xl" />
+        <div className="skeleton h-[420px] rounded-2xl" />
       </div>
     )
   }
@@ -216,7 +213,7 @@ export default function Home() {
   if (!titles.length) {
     return (
       <div className="pt-20 lg:pt-10">
-        <Empty icon={<Sparkles className="size-7" />} title="Your vault is empty" action={
+        <Empty icon={<LibraryBig className="size-7" />} title="Your vault is empty" action={
           <div className="flex flex-wrap justify-center gap-3">
             <button className="btn-primary" onClick={() => openSearch()}>
               <Search className="size-4" /> Find something to watch

@@ -3,12 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CheckSquare, LayoutGrid, List, Search, SlidersHorizontal, Tag, Trash2, X } from 'lucide-react'
 import type { Status } from '@shared/types'
 import { STATUSES } from '@shared/types'
-import { isEpisodic, progress, watchedCount, totalCount } from '@shared/progress'
+import { isEpisodic, watchedCount, totalCount } from '@shared/progress'
 import { TitleCard, titleSubline } from '@/components/Cards'
 import { Poster } from '@/components/Poster'
 import { useSearchPalette } from '@/components/SearchPalette'
 import { useUnlock } from '@/components/Unlock'
-import { Empty, ProgressBar, Segmented, StatusBadge, StatusMenu, Stars } from '@/components/ui'
+import { Empty, EpisodeStrip, Segmented, StatusBadge, StatusMenu, Stars } from '@/components/ui'
 import { STATUS_LABEL, STATUS_TONE, KIND_LABEL } from '@/lib/format'
 import { useBulk, useTitles } from '@/lib/queries'
 import { filterLibrary, genresOf, kindMatches, type KindFilter, type LibraryFilter, type SortKey } from '@/lib/select'
@@ -96,7 +96,7 @@ export default function Library() {
     <div className="px-4 pt-6 md:px-8 lg:pt-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-bold md:text-4xl">Library</h1>
+          <h1 className="font-display text-3xl font-medium md:text-4xl">Library</h1>
           <p className="mt-1 text-sm text-ink-3">
             {visible.length === titles.length ? `${titles.length} titles` : `${visible.length} of ${titles.length} titles`}
           </p>
@@ -151,16 +151,16 @@ export default function Library() {
         </div>
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
           <button className="chip" data-active={filter.status === 'all'} onClick={() => set('status', 'all')}>
-            All <span className="opacity-60">{counts.all}</span>
+            All <span className="text-ink-3">{counts.all}</span>
           </button>
           {counts.new > 0 && (
             <button className="chip" data-active={filter.status === 'new'} onClick={() => set('status', 'new')}>
-              <span className="size-1.5 rounded-full bg-accent-2" /> New episodes <span className="opacity-60">{counts.new}</span>
+              <span className="size-1.5 rounded-full bg-accent" /> New episodes <span className="text-ink-3">{counts.new}</span>
             </button>
           )}
           {STATUSES.map((s) => (
             <button key={s} className="chip" data-active={filter.status === s} onClick={() => set('status', s)}>
-              <span className={cn('size-1.5 rounded-full', STATUS_TONE[s].dot)} /> {STATUS_LABEL[s]} <span className="opacity-60">{counts[s] ?? 0}</span>
+              <span className={cn('size-1.5 rounded-full', STATUS_TONE[s].dot)} /> {STATUS_LABEL[s]} <span className="text-ink-3">{counts[s] ?? 0}</span>
             </button>
           ))}
         </div>
@@ -193,7 +193,7 @@ export default function Library() {
         titles.length ? (
           <Empty icon={<Search className="size-7" />} title="Nothing matches">
             Try a different filter, or{' '}
-            <button className="font-semibold text-accent-ink" onClick={() => openSearch(filter.q)}>
+            <button className="font-medium text-accent-ink" onClick={() => openSearch(filter.q)}>
               search the catalogue
             </button>
             .
@@ -218,8 +218,8 @@ export default function Library() {
 
       {selecting && (
         <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 lg:bottom-6 lg:pl-60">
-          <div className="flex animate-rise flex-wrap items-center gap-2 rounded-2xl border border-line-strong bg-surface-2/95 p-2 pl-4 shadow-2xl backdrop-blur-xl">
-            <span className="text-sm font-semibold">{selected.size} selected</span>
+          <div className="flex animate-rise flex-wrap items-center gap-2 rounded-2xl border border-line-strong bg-surface-2 p-2 pl-4 shadow-xl shadow-black/25">
+            <span className="text-sm font-medium">{selected.size} selected</span>
             <button className="btn-quiet btn-sm" onClick={() => setSelected(new Set(visible.map((t) => t.id)))}>
               All {visible.length}
             </button>
@@ -267,11 +267,11 @@ function ListRow({ id, selecting, selected, onSelect }: { id: string; selecting:
       {selecting && (
         <input type="checkbox" readOnly checked={selected} className="size-4 accent-[var(--color-accent)]" aria-label={`Select ${t.title}`} />
       )}
-      <Poster src={t.poster} title={t.title} kind={t.kind} size="w185" className="w-11 shrink-0" rounded="rounded-lg" />
+      <Poster src={t.poster} title={t.title} size="w185" className="w-11 shrink-0" rounded="rounded-lg" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate font-semibold">{t.title}</span>
-          {t.hasNew && <span className="rounded-full bg-brand px-1.5 py-px text-[9px] font-bold text-white">NEW</span>}
+          <span className="truncate font-medium">{t.title}</span>
+          {t.hasNew && <span className="shrink-0 rounded-md bg-selected px-1.5 py-0.5 text-[11px] font-medium">New</span>}
         </div>
         <div className="truncate text-xs text-ink-3">
           {[t.year, KIND_LABEL[t.kind], ...t.genres.slice(0, 2)].filter(Boolean).join(' · ')}
@@ -283,7 +283,7 @@ function ListRow({ id, selecting, selected, onSelect }: { id: string; selecting:
             <div className="mb-1 text-[11px] text-ink-3">
               {titleSubline(t)} · {watchedCount(t)}/{totalCount(t) || '?'}
             </div>
-            <ProgressBar value={progress(t)} />
+            <EpisodeStrip title={t} max={24} className="h-1.5" />
           </>
         ) : null}
       </div>
@@ -293,7 +293,7 @@ function ListRow({ id, selecting, selected, onSelect }: { id: string; selecting:
       <StatusBadge status={t.status} className="hidden shrink-0 sm:inline-flex" />
     </>
   )
-  const cls = 'flex items-center gap-4 rounded-xl px-2 py-2.5 text-left transition hover:bg-white/[0.03] w-full'
+  const cls = 'flex items-center gap-4 rounded-xl px-2 py-2.5 text-left transition hover:bg-hover w-full'
   return selecting ? (
     <button className={cn(cls, selected && 'bg-accent/10')} onClick={() => onSelect(t.id)}>
       {body}

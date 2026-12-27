@@ -145,7 +145,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
           aria-label="Search"
         />
         {state === 'loading' && <Loader2 className="size-4 animate-spin text-ink-3" />}
-        <kbd className="hidden rounded-md border border-line px-1.5 py-0.5 text-[10px] text-ink-3 md:block">ESC</kbd>
+        <kbd className="hidden rounded-md border border-line px-1.5 py-0.5 text-[11px] text-ink-3 md:block">ESC</kbd>
       </div>
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -158,7 +158,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
           </div>
         )}
 
-        {mine.length > 0 && <div className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">In your vault</div>}
+        {mine.length > 0 && <div className="px-3 pt-2 pb-1 text-[11px] font-medium text-ink-3">In your vault</div>}
         {mine.map((t) => {
           i++
           const idx = i
@@ -168,11 +168,11 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
               data-row={idx}
               onMouseEnter={() => setCursor(idx)}
               onClick={() => activate(rows[idx])}
-              className={cn('flex w-full items-center gap-3 rounded-xl p-2 text-left', cursor === idx && 'bg-white/5')}
+              className={cn('flex w-full items-center gap-3 rounded-xl p-2 text-left', cursor === idx && 'bg-selected')}
             >
-              <Poster src={t.poster} title={t.title} kind={t.kind} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
+              <Poster src={t.poster} title={t.title} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{t.title}</div>
+                <div className="truncate text-sm font-medium">{t.title}</div>
                 <div className="truncate text-xs text-ink-3">{titleSubline(t)}</div>
               </div>
               <StatusBadge status={t.status} />
@@ -181,7 +181,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
         })}
 
         {state === 'locked' && (
-          <button onClick={() => (close(), openUnlock())} className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl border border-dashed border-line-strong p-4 text-left text-sm text-ink-2 hover:bg-white/5">
+          <button onClick={() => (close(), openUnlock())} className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl border border-dashed border-line-strong p-4 text-left text-sm text-ink-2 hover:bg-hover">
             <KeyRound className="size-4 text-accent-ink" /> Unlock editing to search the catalogue and add titles.
           </button>
         )}
@@ -204,7 +204,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
           </div>
         )}
 
-        {fresh.length > 0 && <div className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">Add to your vault</div>}
+        {fresh.length > 0 && <div className="px-3 pt-3 pb-1 text-[11px] font-medium text-ink-3">Add to your vault</div>}
         {fresh.map((c) => {
           i++
           const idx = i
@@ -213,17 +213,17 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
               key={`${c.source}-${c.tmdbType}-${c.tmdbId}-${c.anilistId}-${c.tvmazeId}`}
               data-row={idx}
               onMouseEnter={() => setCursor(idx)}
-              className={cn('flex items-center gap-3 rounded-xl p-2', cursor === idx && 'bg-white/5')}
+              className={cn('flex items-center gap-3 rounded-xl p-2', cursor === idx && 'bg-selected')}
             >
               <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => activate(rows[idx])}>
-                <Poster src={c.poster} title={c.title} kind={c.kind} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
+                <Poster src={c.poster} title={c.title} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{c.title}</div>
+                  <div className="truncate text-sm font-medium">{c.title}</div>
                   <div className="flex items-center gap-2 truncate text-xs text-ink-3">
                     <span>{[c.year, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</span>
                     {c.score && (
                       <span className="flex items-center gap-0.5">
-                        <Star className="size-3 fill-star text-star" /> {c.score.toFixed(1)}
+                        <Star className="size-3 fill-current" /> {c.score.toFixed(1)}
                       </span>
                     )}
                   </div>
@@ -254,9 +254,9 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
             i++
             const idx = i
             return (
-              <div data-row={idx} onMouseEnter={() => setCursor(idx)} className={cn('mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line p-3', cursor === idx && 'bg-white/5')}>
+              <div data-row={idx} onMouseEnter={() => setCursor(idx)} className={cn('mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line p-3', cursor === idx && 'bg-selected')}>
                 <span className="min-w-0 flex-1 truncate text-sm text-ink-2">
-                  Not listed? Add “<span className="font-semibold text-ink">{query}</span>” as
+                  Not listed? Add “<span className="font-medium text-ink">{query}</span>” as
                 </span>
                 <select className="input w-auto py-1.5 text-xs" value={manualKind} onChange={(e) => setManualKind(e.target.value as Kind)}>
                   {KINDS.map((k) => (

@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Clock, Film, Star, Tv, Trophy } from 'lucide-react'
 import { STATUSES } from '@shared/types'
 import { TitleCard } from '@/components/Cards'
 import { Rail } from '@/components/ui'
@@ -8,19 +7,17 @@ import { useTitles } from '@/lib/queries'
 import { computeStats } from '@/lib/select'
 import { cn } from '@/lib/cn'
 
-function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode }) {
+function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className="card p-4 md:p-5">
-      <div className="flex items-center gap-2 text-xs font-semibold text-ink-3">
-        {icon} {label}
-      </div>
-      <div className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">{value}</div>
+      <div className="text-xs font-medium text-ink-3">{label}</div>
+      <div className="mt-2 font-display text-3xl font-medium tabular-nums md:text-4xl">{value}</div>
       {sub && <div className="mt-1 text-xs text-ink-3">{sub}</div>}
     </div>
   )
 }
 
-/** Vertical bars, one series, value on hover and on the tallest bar. */
+/** Vertical bars, one series. The tallest carries the accent and its value; the rest show theirs on hover. */
 function Columns({ data }: { data: { label: string; value: number; hint: string }[] }) {
   const [hover, setHover] = useState<number | null>(null)
   const max = Math.max(1, ...data.map((d) => d.value))
@@ -37,11 +34,11 @@ function Columns({ data }: { data: { label: string; value: number; hint: string 
             title={d.hint}
           >
             <div
-              className={cn('w-full rounded-t-[4px] transition-colors', hover === i ? 'bg-accent-2' : 'bg-accent')}
+              className={cn('w-full rounded-t-[4px] transition-colors', i === peak ? 'bg-accent' : hover === i ? 'bg-bar-hover' : 'bg-bar')}
               style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value ? 3 : 0 }}
             />
             {(hover === i || (hover === null && i === peak && d.value > 0)) && (
-              <div className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-surface-2 px-2 py-1 text-[11px] font-semibold whitespace-nowrap shadow-lg ring-1 ring-line">
+              <div className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-surface-2 px-2 py-1 text-[11px] font-medium whitespace-nowrap ring-1 ring-line">
                 {d.hint}
               </div>
             )}
@@ -50,7 +47,7 @@ function Columns({ data }: { data: { label: string; value: number; hint: string 
       </div>
       <div className="mt-1.5 flex gap-[2px]">
         {data.map((d) => (
-          <div key={d.label} className="flex-1 text-center text-[10px] text-ink-3">
+          <div key={d.label} className="flex-1 text-center text-[11px] text-ink-3">
             {d.label}
           </div>
         ))}
@@ -70,8 +67,8 @@ function Bars({ data, format }: { data: { label: string; value: number }[]; form
             <span className="font-medium">{d.label}</span>
             <span className="text-ink-3 tabular-nums">{format(d.value)}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-            <div className="h-full rounded-full bg-accent" style={{ width: `${(d.value / max) * 100}%` }} />
+          <div className="h-2 overflow-hidden rounded-full bg-track">
+            <div className="h-full rounded-full bg-bar" style={{ width: `${(d.value / max) * 100}%` }} />
           </div>
         </div>
       ))}
@@ -87,15 +84,15 @@ export default function Stats() {
   return (
     <div className="space-y-8 pt-6 lg:pt-10">
       <div className="px-4 md:px-8">
-        <h1 className="font-display text-3xl font-bold md:text-4xl">Your stats</h1>
+        <h1 className="font-display text-3xl font-medium md:text-4xl">Your stats</h1>
         <p className="mt-1 text-sm text-ink-3">Time is counted from real runtimes where the catalogue knows them.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 px-4 md:px-8 lg:grid-cols-4">
-        <Tile icon={<Clock className="size-4" />} label="Time watched" value={`${hours.toLocaleString()}h`} sub={`≈ ${(hours / 24).toFixed(1)} days of your life`} />
-        <Tile icon={<Tv className="size-4" />} label="Episodes" value={s.episodes.toLocaleString()} sub={`${(s.byStatus.get('watching') ?? 0)} shows in progress`} />
-        <Tile icon={<Film className="size-4" />} label="Movies finished" value={s.movies.toLocaleString()} sub={`${s.total} titles in the vault`} />
-        <Tile icon={<Star className="size-4" />} label="Average rating" value={s.avgRating ? s.avgRating.toFixed(1) : '—'} sub={`${s.rated} rated`} />
+        <Tile label="Time watched" value={`${hours.toLocaleString()}h`} sub={`≈ ${(hours / 24).toFixed(1)} days of your life`} />
+        <Tile label="Episodes" value={s.episodes.toLocaleString()} sub={`${(s.byStatus.get('watching') ?? 0)} shows in progress`} />
+        <Tile label="Movies finished" value={s.movies.toLocaleString()} sub={`${s.total} titles in the vault`} />
+        <Tile label="Average rating" value={s.avgRating ? s.avgRating.toFixed(1) : '—'} sub={`${s.rated} rated`} />
       </div>
 
       <div className="grid gap-4 px-4 md:px-8 lg:grid-cols-2">
@@ -119,11 +116,11 @@ export default function Stats() {
                 <span className="flex items-center gap-2">
                   <span className={cn('size-2.5 rounded-full', STATUS_TONE[st].dot)} /> {STATUS_LABEL[st]}
                 </span>
-                <span className="font-semibold tabular-nums">{s.byStatus.get(st) ?? 0}</span>
+                <span className="font-medium tabular-nums">{s.byStatus.get(st) ?? 0}</span>
               </li>
             ))}
           </ul>
-          <h3 className="mt-6 mb-3 text-sm font-semibold">By type</h3>
+          <h3 className="mt-6 mb-3 text-sm font-medium">By type</h3>
           <Bars data={[...s.byKind.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: KIND_LABEL[k], value: v }))} format={(n) => `${n}`} />
         </section>
 
@@ -143,7 +140,7 @@ export default function Stats() {
           <Columns data={s.ratingDist.map((n, i) => ({ label: `${i + 1}★`, value: n, hint: `${i + 1}★: ${n} titles` }))} />
           {s.decades.length > 0 && (
             <>
-              <h3 className="mt-6 mb-3 text-sm font-semibold">Completed, by decade of release</h3>
+              <h3 className="mt-6 mb-3 text-sm font-medium">Completed, by decade of release</h3>
               <Bars data={s.decades.map(([d, n]) => ({ label: `${d}s`, value: n }))} format={(n) => `${n}`} />
             </>
           )}
@@ -152,11 +149,7 @@ export default function Stats() {
 
       {s.topRated.length > 0 && (
         <Rail
-          title={
-            <span className="flex items-center gap-2">
-              <Trophy className="size-5 text-star" /> Your 5-star shelf
-            </span>
-          }
+          title="Your 5-star shelf"
         >
           {s.topRated.map((t) => (
             <TitleCard key={t.id} title={t} className="w-32 shrink-0 snap-start md:w-40" />
