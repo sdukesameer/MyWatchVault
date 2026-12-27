@@ -8,7 +8,7 @@ import { useTitleActions } from '@/lib/actions'
 import { useAddTitle, useTitles } from '@/lib/queries'
 import { useUnlock } from './Unlock'
 import { Poster } from './Poster'
-import { ProgressBar, StatusMenu } from './ui'
+import { EpisodeStrip, StatusMenu } from './ui'
 import { cn } from '@/lib/cn'
 
 export function titleSubline(t: Title): string {
@@ -41,19 +41,19 @@ export const TitleCard = memo(function TitleCard({
   const inner = (
     <>
       <div className="relative">
-        <Poster src={t.poster} title={t.title} kind={t.kind} eager={eager} className="shadow-lg shadow-black/30 ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-2xl group-hover:ring-white/15" />
+        <Poster src={t.poster} title={t.title} eager={eager} className="ring-1 ring-line transition-shadow group-hover:ring-line-strong" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 rounded-b-xl bg-gradient-to-t from-black/80 to-transparent" />
-        <span className={cn('absolute top-2 left-2 size-2.5 rounded-full ring-2 ring-black/40', STATUS_TONE[t.status].dot)} title={t.status} />
-        {t.hasNew && (
-          <span className="absolute top-1.5 right-1.5 rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-lg">NEW</span>
+        <span className={cn('absolute top-2 left-2 size-2.5 rounded-full ring-2 ring-black/40 light:ring-white/90', STATUS_TONE[t.status].dot)} title={t.status} />
+        {t.hasNew && !selectable && (
+          <span className="absolute top-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white">New</span>
         )}
         {t.rating > 0 && (
-          <span className="absolute bottom-2.5 left-2 flex items-center gap-0.5 text-[11px] font-semibold text-white">
-            <Star className="size-3 fill-star text-star" />
+          <span className="absolute bottom-2.5 left-2 flex items-center gap-0.5 text-[11px] font-medium text-white">
+            <Star className="size-3 fill-art-accent text-art-accent" />
             {t.rating}
           </span>
         )}
-        {episodic && p > 0 && p < 1 && <ProgressBar value={p} className="absolute inset-x-2 bottom-1.5 h-[3px]" />}
+        {episodic && p > 0 && p < 1 && <EpisodeStrip title={t} max={24} art className="absolute inset-x-2 bottom-1.5 h-1" />}
         {canBump && !selectable && (
           <button
             onClick={(e) => {
@@ -61,7 +61,7 @@ export const TitleCard = memo(function TitleCard({
               e.stopPropagation()
               watchNext(t)
             }}
-            className="absolute right-2 bottom-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-black opacity-100 shadow-lg transition hover:bg-white md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
+            className="absolute right-2 bottom-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-black opacity-100 transition hover:bg-white md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
             aria-label={`Watched next episode of ${t.title}`}
           >
             <Plus className="size-3" strokeWidth={3} /> EP
@@ -75,13 +75,13 @@ export const TitleCard = memo(function TitleCard({
             )}
           >
             <span className={cn('flex size-6 items-center justify-center rounded-full border-2', selected ? 'border-accent bg-accent' : 'border-white/70 bg-black/30')}>
-              {selected && <Check className="size-3.5 text-white" strokeWidth={3} />}
+              {selected && <Check className="size-3.5 text-on-accent" strokeWidth={3} />}
             </span>
           </span>
         )}
       </div>
       <div className="mt-2.5 px-0.5">
-        <div className="truncate text-sm font-semibold">{t.title}</div>
+        <div className="truncate text-sm font-medium">{t.title}</div>
         <div className="mt-0.5 truncate text-xs text-ink-3">{titleSubline(t)}</div>
       </div>
     </>
@@ -154,7 +154,7 @@ export function AddButton({ candidate, compact }: { candidate: Candidate; compac
         align="right"
         onPick={doAdd}
         trigger={({ toggle }) => (
-          <button className={cn('btn-primary rounded-l-none border-l border-white/20 px-2', compact && 'btn-sm px-1.5')} disabled={add.isPending} onClick={toggle} aria-label="Add with status">
+          <button className={cn('btn-primary h-full rounded-l-none border-l border-on-accent/25 px-2', compact && 'btn-sm px-1.5')} disabled={add.isPending} onClick={toggle} aria-label="Add with status">
             <ChevronDown className="size-3.5" />
           </button>
         )}
@@ -169,22 +169,22 @@ export function CandidateCard({ candidate: c, className }: { candidate: Candidat
   return (
     <div className={cn('group block', className)}>
       <Link to={owned ? `/title/${owned.id}` : previewPath(c)} className="relative block">
-        <Poster src={c.poster} title={c.title} kind={c.kind} className="shadow-lg shadow-black/30 ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:ring-white/15" />
+        <Poster src={c.poster} title={c.title} className="ring-1 ring-line transition-shadow group-hover:ring-line-strong" />
         {c.score && (
-          <span className="absolute top-2 left-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur">
-            <Star className="size-3 fill-star text-star" /> {c.score.toFixed(1)}
+          <span className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white">
+            <Star className="size-3 fill-current" /> {c.score.toFixed(1)}
           </span>
         )}
         {owned && (
-          <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-completed text-black shadow-lg" title="In your vault">
+          <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-md bg-black/75 text-white" title="In your vault">
             <Check className="size-3.5" strokeWidth={3} />
           </span>
         )}
       </Link>
       <div className="mt-2.5 px-0.5">
-        <div className="truncate text-sm font-semibold">{c.title}</div>
+        <div className="truncate text-sm font-medium">{c.title}</div>
         <div className="mt-0.5 truncate text-xs text-ink-3">{[c.year, KIND_LABEL[c.kind]].filter(Boolean).join(' · ')}</div>
-        {c.reason && <p className="mt-1.5 line-clamp-3 text-xs text-ink-2 italic">{c.reason}</p>}
+        {c.reason && <p className="mt-1.5 line-clamp-3 text-xs text-ink-2">{c.reason}</p>}
         <div className="mt-2.5">
           <AddButton candidate={c} compact />
         </div>

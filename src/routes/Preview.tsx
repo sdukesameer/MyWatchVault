@@ -40,8 +40,8 @@ export default function Preview() {
 
   return (
     <div className="pb-8">
-      <Header art={d} poster={<Poster src={d.poster} title={d.title} kind={d.kind} size="w500" eager className="shadow-2xl shadow-black/60 ring-1 ring-white/10" />}>
-        <h1 className="font-display text-3xl leading-tight font-bold text-balance md:text-5xl">{d.title}</h1>
+      <Header art={d} poster={<Poster src={d.poster} title={d.title} size="w500" eager className="shadow-xl shadow-black/30 ring-1 ring-line" />}>
+        <h1 className="font-display text-3xl leading-tight font-medium text-balance md:text-5xl">{d.title}</h1>
         <MetaRow c={d} runtime={d.runtime} airStatus={d.airStatus} />
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <AddButton candidate={candidate} />
@@ -54,7 +54,7 @@ export default function Preview() {
         </div>
         {d.nextEpisode && (
           <div className="mt-4 inline-flex items-center gap-2 text-sm text-ink-2">
-            <CalendarClock className="size-4 text-accent-ink" />
+            <CalendarClock className="size-4 text-ink-3" />
             {d.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${d.nextEpisode.number}`} {relativeDay(d.nextEpisode.airingAt).toLowerCase()} ({countdown(d.nextEpisode.airingAt)})
           </div>
         )}

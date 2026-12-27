@@ -21,9 +21,9 @@ function Section({ id, icon, title, desc, children }: { id?: string; icon: React
   return (
     <section id={id} className="card scroll-mt-20 p-5 md:p-6">
       <div className="mb-4 flex items-start gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent-ink">{icon}</div>
+        <div className="flex h-7 shrink-0 items-center text-ink-3">{icon}</div>
         <div>
-          <h2 className="font-display text-lg font-semibold">{title}</h2>
+          <h2 className="font-display text-lg font-medium">{title}</h2>
           {desc && <p className="mt-0.5 text-sm text-ink-3">{desc}</p>}
         </div>
       </div>
@@ -293,10 +293,10 @@ function SmartImport() {
                 {r.match === 'pending' ? (
                   <div className="skeleton aspect-[2/3] w-9 rounded-md" />
                 ) : (
-                  <Poster src={m?.poster} title={m?.title ?? r.title} kind={m?.kind ?? r.kind ?? 'series'} size="w185" className="w-9 shrink-0" rounded="rounded-md" />
+                  <Poster src={m?.poster} title={m?.title ?? r.title} size="w185" className="w-9 shrink-0" rounded="rounded-md" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{m?.title ?? r.title}</div>
+                  <div className="truncate text-sm font-medium">{m?.title ?? r.title}</div>
                   <div className="truncate text-xs text-ink-3">
                     {m ? [m.year, KIND_LABEL[m.kind]].filter(Boolean).join(' · ') : r.match === 'pending' ? 'Looking up…' : 'No match — added as typed'}
                     {m && m.title.toLowerCase() !== r.title.toLowerCase() && <span> · from “{r.title}”</span>}
@@ -435,9 +435,9 @@ function BackupImport() {
       </div>
       <p className="text-xs text-ink-3">Backups from both the old and the new WatchVault work. Merge skips titles you already have.</p>
       {legacy && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-accent/50 bg-accent/5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line-strong p-3">
           <span className="flex items-center gap-2 text-sm">
-            <History className="size-4 text-accent-ink" /> This browser still holds <b>{legacy.length}</b> titles from the old app.
+            <History className="size-4 text-ink-3" /> This browser still holds <b>{legacy.length}</b> titles from the old app.
           </span>
           <button className="btn-ghost btn-sm" disabled={busy} onClick={() => run({ library: legacy }, 'merge')}>
             Merge them in
@@ -466,7 +466,7 @@ export default function Settings() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-4 pt-6 md:px-8 lg:pt-10">
-      <h1 className="font-display text-3xl font-bold md:text-4xl">Settings</h1>
+      <h1 className="font-display text-3xl font-medium md:text-4xl">Settings</h1>
 
       <Section icon={<KeyRound className="size-4" />} title="Editing" desc="Anyone with the link can browse. Editing needs your passcode, and stays unlocked on this device for 30 days.">
         {editor ? (

@@ -1,28 +1,18 @@
 import { useCallback, useState } from 'react'
-import { Clapperboard, Film, Sparkles, Tv } from 'lucide-react'
-import type { Kind } from '@shared/types'
 import { hueOf, isTmdbImage, sized } from '@/lib/format'
 import { cn } from '@/lib/cn'
-
-const KIND_ICON: Record<Kind, typeof Tv> = {
-  series: Tv,
-  movie: Film,
-  'anime-series': Sparkles,
-  'anime-movie': Clapperboard,
-}
 
 /**
  * A poster that is never a broken box.
  *
- * Underneath is always a designed cover (a gradient seeded by the title, with
- * the name set in type), so missing artwork still looks deliberate. The real
+ * Underneath is always a designed cover (a quiet colour seeded by the title,
+ * with the name set in type), so missing artwork still looks deliberate. The real
  * image fades in over it once it has loaded, and if it fails the cover simply
  * stays. TMDB images are requested at the displayed size with a 2x variant.
  */
 export function Poster({
   src,
   title,
-  kind,
   className,
   size = 'w342',
   eager = false,
@@ -30,7 +20,6 @@ export function Poster({
 }: {
   src: string | null | undefined
   title: string
-  kind: Kind
   className?: string
   size?: 'w185' | 'w342' | 'w500'
   eager?: boolean
@@ -51,25 +40,18 @@ export function Poster({
   )
 
   const hue = hueOf(title)
-  const Icon = KIND_ICON[kind] ?? Film
   const double = size === 'w185' ? 'w342' : size === 'w342' ? 'w500' : 'w780'
   const isTmdb = isTmdbImage(src)
 
   return (
     <div className={cn('relative aspect-[2/3] overflow-hidden bg-surface-2', rounded, className)}>
       <div
-        className="absolute inset-0 flex flex-col justify-between p-3"
-        style={{
-          background: `radial-gradient(120% 80% at 20% 10%, hsl(${hue} 70% 45% / .55), transparent 60%),
-                       radial-gradient(100% 70% at 90% 100%, hsl(${(hue + 60) % 360} 70% 40% / .5), transparent 60%),
-                       linear-gradient(160deg, hsl(${hue} 30% 16%), hsl(${(hue + 40) % 360} 35% 9%))`,
-        }}
-        aria-hidden={state === 'loaded'}
+        className="absolute inset-0 flex items-center justify-center p-3 text-center font-display font-medium text-white/90"
+        style={{ background: `hsl(${hue} 16% 24%)` }}
+        aria-hidden={size === 'w185' || state === 'loaded'}
       >
-        <Icon className="size-5 text-white/50" />
-        <span className="line-clamp-4 font-display text-[clamp(0.75rem,1.1vw,1rem)] leading-tight font-semibold text-white/90">
-          {title}
-        </span>
+        {/* A thumbnail always has the name beside it, so an initial is enough. */}
+        {size === 'w185' ? (title.match(/[\p{L}\p{N}]/u)?.[0] ?? [...title][0]) : <span className="line-clamp-4 text-[clamp(0.75rem,1.1vw,1rem)] leading-tight">{title}</span>}
       </div>
       {url && state !== 'failed' && (
         <img
@@ -103,7 +85,7 @@ export function Backdrop({ src, fallback, title, className }: { src: string | nu
     <div className={cn('absolute inset-0 overflow-hidden', className)} aria-hidden>
       <div
         className="absolute inset-0"
-        style={{ background: `radial-gradient(80% 90% at 70% 20%, hsl(${hue} 70% 35% / .6), transparent 70%), linear-gradient(180deg, hsl(${hue} 30% 12%), var(--color-bg))` }}
+        style={{ background: `linear-gradient(180deg, hsl(${hue} 16% 50% / .35), transparent), var(--color-bg)` }}
       />
       {url && (
         <img

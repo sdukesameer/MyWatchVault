@@ -6,26 +6,36 @@
 
 /* Every colour is a token, so the light theme is a handful of reassignments. */
 @theme {
-  --color-bg: #07080d;
-  --color-bg-2: #0d0f17;
-  --color-surface: #12141e;
-  --color-surface-2: #1a1d2a;
-  --color-line: rgb(255 255 255 / 0.08);
-  --color-line-strong: rgb(255 255 255 / 0.14);
-  --color-ink: #eef0f7;
-  --color-ink-2: #a3a9bd;
-  --color-ink-3: #6b7187;
+  --color-bg: #141415;
+  --color-bg-2: #0f0f10;
+  --color-surface: #19191b;
+  --color-surface-2: #232325;
+  --color-line: rgb(237 237 237 / 0.08);
+  --color-line-strong: rgb(237 237 237 / 0.16);
+  --color-ink: #ededed;
+  --color-ink-2: #b0b0b5;
+  --color-ink-3: #9e9ea5;
 
-  --color-accent: #8b5cf6;
-  --color-accent-2: #ec4899;
-  --color-accent-ink: #c4b5fd;
+  /* Washes of the ink colour, so they show on any surface in either theme. */
+  --color-hover: rgb(237 237 237 / 0.05);
+  --color-selected: rgb(237 237 237 / 0.09);
+  --color-track: rgb(237 237 237 / 0.13);
+  --color-tick: rgb(237 237 237 / 0.42);
+  --color-bar: #707078;
+  --color-bar-hover: #a1a1a6;
 
-  --color-watching: #38bdf8;
-  --color-plan: #a78bfa;
-  --color-completed: #34d399;
-  --color-hold: #fbbf24;
-  --color-dropped: #fb7185;
-  --color-star: #fbbf24;
+  /* Amber means "your mark": progress, your ratings, the selection, the main action. */
+  --color-accent: #e0a33e;
+  --color-accent-ink: #e0a33e;
+  --color-on-accent: #141415;
+  /* The same mark drawn over artwork, which is dark in both themes. */
+  --color-art-accent: #e0a33e;
+
+  --color-watching: #6cace0;
+  --color-plan: #cf9fc0;
+  --color-completed: #4cc38a;
+  --color-hold: #9e9ea5;
+  --color-dropped: #f0787b;
 
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Outfit Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
@@ -51,16 +61,28 @@
 
 @layer base {
   [data-theme='light'] {
-    --color-bg: #f5f6fa;
-    --color-bg-2: #eceef5;
+    --color-bg: #fafafa;
+    --color-bg-2: #f4f4f5;
     --color-surface: #ffffff;
-    --color-surface-2: #f1f2f8;
-    --color-line: rgb(15 18 35 / 0.09);
-    --color-line-strong: rgb(15 18 35 / 0.16);
-    --color-ink: #12141e;
-    --color-ink-2: #4b5168;
-    --color-ink-3: #80869c;
-    --color-accent-ink: #6d28d9;
+    --color-surface-2: #ececef;
+    --color-line: rgb(23 23 23 / 0.09);
+    --color-line-strong: rgb(23 23 23 / 0.18);
+    --color-ink: #171717;
+    --color-ink-2: #4a4a4d;
+    --color-ink-3: #5c5c61;
+    --color-hover: rgb(23 23 23 / 0.05);
+    --color-selected: rgb(23 23 23 / 0.08);
+    --color-track: rgb(23 23 23 / 0.12);
+    --color-tick: rgb(23 23 23 / 0.42);
+    --color-bar: #85858c;
+    --color-bar-hover: #5a5a60;
+    --color-accent: #ba7a1a;
+    --color-accent-ink: #7a4e05;
+    --color-watching: #1a5c91;
+    --color-plan: #84406f;
+    --color-completed: #0f6630;
+    --color-hold: #5c5c61;
+    --color-dropped: #ac2226;
   }
 
   html {
@@ -76,7 +98,7 @@
     overscroll-behavior-y: none;
   }
   h1, h2, h3 {
-    @apply font-display tracking-tight;
+    @apply font-display;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
@@ -112,17 +134,6 @@
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
-@utility text-gradient {
-  background: linear-gradient(100deg, var(--color-accent-ink), var(--color-accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-@utility bg-brand {
-  background-image: linear-gradient(120deg, var(--color-accent), var(--color-accent-2));
-}
-
 @utility skeleton {
   background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-2) 50%, var(--color-surface) 75%);
   background-size: 200% 100%;
@@ -143,27 +154,27 @@
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200 select-none disabled:opacity-50 active:scale-[0.97];
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition duration-150 select-none disabled:opacity-50 active:scale-[0.97];
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white shadow-lg shadow-accent/25 hover:brightness-110;
+  @apply btn bg-accent text-on-accent hover:brightness-110;
 }
 @utility btn-ghost {
-  @apply btn border border-line bg-surface/60 text-ink hover:border-line-strong hover:bg-surface-2;
+  @apply btn border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-2;
 }
 @utility btn-quiet {
-  @apply btn text-ink-2 hover:bg-surface-2 hover:text-ink;
+  @apply btn text-ink-2 hover:bg-hover hover:text-ink;
 }
 @utility btn-sm {
   @apply rounded-lg px-3 py-1.5 text-xs;
 }
 @utility icon-btn {
-  @apply inline-flex size-10 items-center justify-center rounded-xl text-ink-2 transition hover:bg-surface-2 hover:text-ink active:scale-95 disabled:opacity-60;
+  @apply inline-flex size-10 items-center justify-center rounded-xl text-ink-2 transition hover:bg-hover hover:text-ink active:scale-95 disabled:opacity-60;
 }
 @utility chip {
   @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-3 py-1.5 text-xs font-medium text-ink-2 transition whitespace-nowrap hover:border-line-strong hover:text-ink;
   &[data-active='true'] {
-    @apply border-transparent bg-ink text-bg;
+    @apply border-line-strong bg-selected text-ink;
   }
 }
 @utility card {
@@ -173,10 +184,10 @@
   @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3 outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15;
 }
 @utility label {
-  @apply mb-1.5 block text-xs font-semibold tracking-wide text-ink-3 uppercase;
+  @apply mb-2 block text-xs font-medium text-ink-2;
 }
 @utility section-title {
-  @apply font-display text-lg font-semibold tracking-tight md:text-xl;
+  @apply font-display text-lg font-medium md:text-xl;
 }
 
 /* iOS Safari zooms the page into any field under 16px when it's tapped. Outside

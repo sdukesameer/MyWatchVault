@@ -6,7 +6,7 @@ const KEY = 'wv2_theme'
 export function applyTheme(pref: ThemePref) {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07080d' : '#f5f6fa')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141415' : '#fafafa')
 }
 
 export function readTheme(): ThemePref {

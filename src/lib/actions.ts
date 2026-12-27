@@ -35,7 +35,7 @@ export function useTitleActions() {
       }
       const before: TitlePatch = { seasons: t.seasons, status: t.status, completedAt: t.completedAt, hasNew: t.hasNew }
       update.mutate({ id: t.id, patch: p })
-      toast(p.status === 'completed' && t.status !== 'completed' ? `Finished “${t.title}” 🎉` : `${t.title} — watched ${episodeLabel(next)}`, {
+      toast(p.status === 'completed' && t.status !== 'completed' ? `Finished “${t.title}”` : `${t.title} — watched ${episodeLabel(next)}`, {
         tone: 'success',
         action: { label: 'Undo', onClick: () => update.mutate({ id: t.id, patch: before }) },
       })

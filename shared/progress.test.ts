@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Title } from './types.ts'
 import { toTitle, titlesFromBackup, toScore, toGenres } from './normalize.ts'
-import { applyStatus, bumpEpisode, episodeLabel, markAllWatched, mergeSeasons, nextUp, progress, setWatched, titleKey, unwatchedAired } from './progress.ts'
+import { applyStatus, bumpEpisode, episodeLabel, episodeStrip, markAllWatched, mergeSeasons, nextUp, progress, setWatched, titleKey, unwatchedAired } from './progress.ts'
 
 const NOW = '2026-12-18T10:00:00.000Z'
 
@@ -110,6 +110,31 @@ describe('progress', () => {
   it('is 0..1 for series and binary for films', () => {
     expect(progress(show({ seasons: [{ number: 1, watched: 5, total: 10 }] }))).toBe(0.5)
     expect(progress(toTitle({ title: 'F', kind: 'movie', status: 'completed' }, NOW)!)).toBe(1)
+  })
+})
+
+describe('episodeStrip', () => {
+  const strip = (seasons: Title['seasons'], max = 40) =>
+    episodeStrip({ kind: 'series', seasons }, max)?.map((x) => x[0]).join('') ?? null
+
+  it('marks watched, aired and unaired episodes across seasons, in season order', () => {
+    expect(strip([{ number: 2, watched: 1, total: 4, aired: 2 }, { number: 1, watched: 2, total: 2 }])).toBe('wwwauu')
+  })
+  it('counts an episode marked before it aired as watched', () => {
+    expect(strip([{ number: 1, watched: 3, total: 4, aired: 1 }])).toBe('wwwu')
+  })
+  it('never draws past the season length', () => {
+    expect(strip([{ number: 1, watched: 9, total: 3, aired: 9 }])).toBe('www')
+  })
+  it('is null when the length is unknown, even if some episodes aired', () => {
+    expect(strip([{ number: 1, watched: 2, total: 0 }])).toBeNull()
+    expect(strip([{ number: 1, watched: 2, total: 8 }, { number: 2, watched: 0, total: 0, aired: 3 }])).toBeNull()
+    expect(strip([])).toBeNull()
+  })
+  it('is null for films and above the limit', () => {
+    expect(episodeStrip({ kind: 'movie', seasons: [{ number: 1, watched: 0, total: 1 }] }, 40)).toBeNull()
+    expect(strip([{ number: 1, watched: 0, total: 5 }], 5)).toBe('aaaaa')
+    expect(strip([{ number: 1, watched: 0, total: 6 }], 5)).toBeNull()
   })
 })
 

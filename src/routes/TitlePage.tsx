@@ -5,10 +5,10 @@ import {
   ArrowLeft, CalendarClock, Check, ChevronDown, Clock, ExternalLink, Link2, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Search, Star, Trash2, X,
 } from 'lucide-react'
 import type { Candidate, Season, Title } from '@shared/types'
-import { airedIn, episodeLabel, isEpisodic, markAllWatched, nextUp, progress, setWatched, totalCount, watchedCount } from '@shared/progress'
+import { airedIn, episodeLabel, isEpisodic, markAllWatched, nextUp, setWatched, totalCount, watchedCount } from '@shared/progress'
 import { Backdrop, Poster } from '@/components/Poster'
 import { CandidateCard } from '@/components/Cards'
-import { MenuItem, Popover, ProgressBar, Rail, Sheet, StatusMenu, Stars } from '@/components/ui'
+import { EpisodeStrip, MenuItem, Popover, Rail, Sheet, StatusMenu, Stars } from '@/components/ui'
 import { useToast } from '@/components/Toast'
 import { useTitleActions } from '@/lib/actions'
 import { ApiError, api } from '@/lib/api'
@@ -27,7 +27,7 @@ export function Header({ art, children, poster }: { art: { backdrop: string | nu
       <Backdrop src={art.backdrop} fallback={art.poster} title={art.title} className="h-[380px] md:h-[460px]" />
       <div className="absolute inset-x-0 top-0 h-[380px] bg-gradient-to-t from-bg via-bg/60 to-bg/20 md:h-[460px]" />
       <div className="relative px-4 pt-20 md:px-8 lg:pt-8">
-        <button onClick={() => (history.length > 1 ? navigate(-1) : navigate('/'))} className="btn-ghost btn-sm mb-6 hidden backdrop-blur lg:inline-flex">
+        <button onClick={() => (history.length > 1 ? navigate(-1) : navigate('/'))} className="btn-ghost btn-sm mb-6 hidden lg:inline-flex">
           <ArrowLeft className="size-4" /> Back
         </button>
         <div className="flex flex-col gap-6 pt-24 md:flex-row md:items-end md:gap-8 md:pt-40 lg:pt-36">
@@ -48,7 +48,7 @@ export function MetaRow({ c, runtime, airStatus }: { c: Pick<Candidate, 'year' |
         {runtime ? <span>{runtime >= 60 ? `${Math.floor(runtime / 60)}h ${runtime % 60}m` : `${runtime}m`}{isEpisodic(c.kind) ? ' / ep' : ''}</span> : null}
         {c.score && (
           <span className="flex items-center gap-1">
-            <Star className="size-3.5 fill-star text-star" /> {c.score.toFixed(1)}
+            <Star className="size-3.5 fill-current" /> {c.score.toFixed(1)}
           </span>
         )}
         {airStatus && <span className="rounded-md border border-line px-1.5 py-0.5 text-xs">{airStatus}</span>}
@@ -110,8 +110,8 @@ function SeasonTracker({ t }: { t: Title }) {
                 <span className="flex items-center gap-1">
                   S{x.number} {done && <Check className="size-3 text-completed" strokeWidth={3} />}
                 </span>
-                <span className="h-0.5 w-10 overflow-hidden rounded bg-ink/15">
-                  <span className="block h-full bg-brand" style={{ width: `${x.total ? (x.watched / x.total) * 100 : 0}%` }} />
+                <span className="h-0.5 w-10 overflow-hidden rounded bg-track">
+                  <span className="block h-full bg-accent" style={{ width: `${x.total ? (x.watched / x.total) * 100 : 0}%` }} />
                 </span>
               </button>
             )
@@ -130,12 +130,12 @@ function SeasonTracker({ t }: { t: Title }) {
                 onClick={() => mark(n)}
                 title={!out ? 'Not aired yet' : watched ? `Unmark episode ${n}` : `Mark up to episode ${n} watched`}
                 className={cn(
-                  'flex h-10 items-center justify-center rounded-lg text-xs font-semibold tabular-nums transition active:scale-95',
+                  'flex h-10 items-center justify-center rounded-lg text-xs font-medium tabular-nums transition active:scale-95',
                   watched
-                    ? 'bg-brand text-white shadow shadow-accent/30'
+                    ? 'bg-accent text-on-accent'
                     : out
                       ? 'border border-line bg-surface-2 text-ink-2 hover:border-accent hover:text-ink'
-                      : 'border border-dashed border-line text-ink-3/60',
+                      : 'border border-dashed border-line text-ink-3',
                 )}
               >
                 {n}
@@ -284,9 +284,9 @@ function FixMatch({ t, open, onClose }: { t: Title; open: boolean; onClose: () =
                 disabled={rematch.isPending}
                 onClick={() => void pick(c)}
               >
-                <Poster src={c.poster} title={c.title} kind={c.kind} size="w185" className="w-11 shrink-0" rounded="rounded-md" />
+                <Poster src={c.poster} title={c.title} size="w185" className="w-11 shrink-0" rounded="rounded-md" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{c.title}</span>
+                  <span className="block truncate text-sm font-medium">{c.title}</span>
                   <span className="block truncate text-xs text-ink-3">{[c.year, KIND_LABEL[c.kind], c.source === 'tmdb' ? 'TMDB' : c.source === 'anilist' ? 'AniList' : 'TVmaze'].filter(Boolean).join(' · ')}</span>
                 </span>
                 {rematch.isPending && rematch.variables?.candidate === c ? <Loader2 className="size-4 animate-spin text-ink-3" /> : <Link2 className="size-4 text-ink-3" />}
@@ -336,9 +336,9 @@ export default function TitlePage() {
 
   return (
     <div className="pb-8">
-      <Header art={t} poster={<Poster src={t.poster} title={t.title} kind={t.kind} size="w500" eager className="shadow-2xl shadow-black/60 ring-1 ring-white/10" />}>
-        {t.hasNew && <span className="mb-3 inline-flex rounded-full bg-brand px-2.5 py-1 text-[11px] font-bold tracking-wide text-white">NEW EPISODES</span>}
-        <h1 className="font-display text-3xl leading-tight font-bold text-balance md:text-5xl">{t.title}</h1>
+      <Header art={t} poster={<Poster src={t.poster} title={t.title} size="w500" eager className="shadow-xl shadow-black/30 ring-1 ring-line" />}>
+        {t.hasNew && <span className="mb-3 inline-flex rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium">New episodes</span>}
+        <h1 className="font-display text-3xl leading-tight font-medium text-balance md:text-5xl">{t.title}</h1>
         <MetaRow c={t} runtime={t.runtime} airStatus={t.airStatus} />
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -355,12 +355,12 @@ export default function TitlePage() {
           />
           {episodic && next && t.status !== 'completed' && (
             <button className="btn-primary" onClick={() => watchNext(t)}>
-              <Plus className="size-4" strokeWidth={3} /> Watched {episodeLabel(next)}
+              <Plus className="size-4" /> Watched {episodeLabel(next)}
             </button>
           )}
           {!episodic && t.status !== 'completed' && (
             <button className="btn-primary" onClick={() => patch(t, markAllWatched(t, now()))}>
-              <Check className="size-4" strokeWidth={3} /> Mark watched
+              <Check className="size-4" /> Mark watched
             </button>
           )}
           <div className="rounded-xl border border-line bg-surface/60 px-2 py-1 backdrop-blur">
@@ -421,7 +421,7 @@ export default function TitlePage() {
         </div>
         {episodic && (
           <div className="mt-5 max-w-md">
-            <ProgressBar value={progress(t)} className="h-1.5" />
+            <EpisodeStrip title={t} max={40} className="h-2" />
           </div>
         )}
       </Header>
@@ -440,7 +440,7 @@ export default function TitlePage() {
         <aside className="space-y-6">
           {editor && !t.tmdbId && !t.anilistId && !t.tvmazeId && (
             <div className="card space-y-2 p-4 text-sm">
-              <div className="font-semibold">Not matched to the catalogue</div>
+              <div className="font-medium">Not matched to the catalogue</div>
               <p className="text-ink-3">That's why there's no artwork or episode list. Find the right show to fill them in.</p>
               <button className="btn-ghost btn-sm" onClick={() => setFixing(true)}>
                 <Link2 className="size-4" /> Fix match
@@ -449,14 +449,14 @@ export default function TitlePage() {
           )}
           {ne && (
             <div className="card overflow-hidden">
-              <div className="bg-brand px-4 py-3 text-white">
-                <div className="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase opacity-90">
+              <div className="border-b border-line px-4 py-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-ink-3">
                   <CalendarClock className="size-4" /> {ne.name === 'Release' ? 'Release' : 'Next episode'}
                 </div>
-                <div className="mt-1 font-display text-2xl font-bold">{countdown(ne.airingAt)}</div>
+                <div className="mt-1 font-display text-2xl font-medium">{countdown(ne.airingAt)}</div>
               </div>
               <div className="px-4 py-3 text-sm">
-                <div className="font-semibold">
+                <div className="font-medium">
                   {relativeDay(ne.airingAt)} · {airTime(ne)}
                 </div>
                 {ne.name !== 'Release' && (

@@ -1,15 +1,55 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight, Star, X } from 'lucide-react'
-import type { Status } from '@shared/types'
+import type { Status, Title } from '@shared/types'
 import { STATUSES } from '@shared/types'
+import { episodeStrip, progress, totalCount, watchedCount } from '@shared/progress'
 import { STATUS_LABEL, STATUS_TONE } from '@/lib/format'
 import { cn } from '@/lib/cn'
 
-export function ProgressBar({ value, className, tone = 'bg-brand' }: { value: number; className?: string; tone?: string }) {
+interface ProgressProps {
+  title: Title
+  /** Drawn over artwork, which is dark in both themes. */
+  art?: boolean
+  className?: string
+}
+
+const progressAria = (t: Title) => ({
+  role: 'progressbar',
+  'aria-label': `${watchedCount(t)} of ${totalCount(t) || '?'} episodes watched`,
+  'aria-valuenow': Math.round(progress(t) * 100),
+  'aria-valuemin': 0,
+  'aria-valuemax': 100,
+})
+
+function ProgressBar({ title: t, art, className }: ProgressProps) {
   return (
-    <div className={cn('h-1 overflow-hidden rounded-full bg-white/10', className)} role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={cn('h-full rounded-full transition-[width] duration-500', tone)} style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
+    <div className={cn('overflow-hidden rounded-full', art ? 'bg-white/25' : 'bg-track', className)} {...progressAria(t)}>
+      <div
+        className={cn('h-full rounded-full transition-transform duration-300', art ? 'bg-art-accent' : 'bg-accent')}
+        style={{ transform: `translateX(${(progress(t) - 1) * 100}%)` }}
+      />
+    </div>
+  )
+}
+
+// Unwatched ticks are half height too, so the boundary never depends on colour alone.
+const TICK = {
+  page: { watched: 'h-full bg-accent', aired: 'h-1/2 bg-tick', unaired: 'h-1/2 bg-track' },
+  art: { watched: 'h-full bg-art-accent', aired: 'h-1/2 bg-white/65', unaired: 'h-1/2 bg-white/25' },
+}
+
+/** One tick per episode: watched, out but unwatched, or not aired yet. Long or unknown runs get a plain bar. */
+export function EpisodeStrip({ max, ...props }: ProgressProps & { max: number }) {
+  const { title: t, art, className } = props
+  const ticks = episodeStrip(t, max)
+  if (!ticks) return <ProgressBar {...props} />
+  const tone = art ? TICK.art : TICK.page
+  return (
+    <div className={cn('flex items-end gap-px', className)} {...progressAria(t)}>
+      {ticks.map((state, i) => (
+        <span key={i} className={cn('min-w-0 flex-1 rounded-[1px] transition-colors', tone[state])} />
+      ))}
     </div>
   )
 }
@@ -17,7 +57,7 @@ export function ProgressBar({ value, className, tone = 'bg-brand' }: { value: nu
 export function StatusBadge({ status, className }: { status: Status; className?: string }) {
   const tone = STATUS_TONE[status]
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold', tone.bg, tone.text, className)}>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium', tone.bg, tone.text, className)}>
       <span className={cn('size-1.5 rounded-full', tone.dot)} />
       {STATUS_LABEL[status]}
     </span>
@@ -38,11 +78,11 @@ export function Stars({ value, onChange, size = 'size-5', readOnly }: { value: n
           role={readOnly ? undefined : 'radio'}
           aria-checked={value === n}
           aria-label={`${n} star${n > 1 ? 's' : ''}`}
-          className={cn('p-0.5 transition', !readOnly && 'hover:scale-110')}
+          className="p-0.5"
           onMouseEnter={() => !readOnly && setHover(n)}
           onClick={() => onChange?.(value === n ? 0 : n)}
         >
-          <Star className={cn(size, n <= shown ? 'fill-star text-star' : 'text-ink-3/60')} />
+          <Star className={cn(size, n <= shown ? 'fill-accent text-accent' : 'text-ink-3')} />
         </button>
       ))}
     </div>
@@ -105,7 +145,7 @@ export function Popover({
         <div
           ref={panel}
           className={cn(
-            'absolute z-50 mt-2 max-w-[calc(100vw-1rem)] min-w-48 animate-rise rounded-2xl border border-line-strong bg-surface-2/95 p-1.5 shadow-2xl shadow-black/40 backdrop-blur-xl',
+            'absolute z-50 mt-2 max-w-[calc(100vw-1rem)] min-w-48 animate-rise rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-xl shadow-black/25',
             align === 'right' ? 'right-0' : 'left-0',
             className,
           )}
@@ -124,7 +164,7 @@ export function MenuItem({ children, onClick, active, danger }: { children: Reac
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-white/5',
+        'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-hover',
         danger ? 'text-dropped' : 'text-ink',
       )}
     >
@@ -231,13 +271,13 @@ export function Sheet({
       <div
         ref={panel}
         className={cn(
-          'relative flex max-h-[92dvh] w-full animate-rise flex-col overflow-hidden rounded-t-3xl border border-line-strong bg-bg-2 shadow-2xl md:rounded-3xl',
+          'relative flex max-h-[92dvh] w-full animate-rise flex-col overflow-hidden rounded-t-2xl border border-line-strong bg-bg-2 shadow-xl shadow-black/25 md:rounded-2xl',
           wide ? 'md:max-w-3xl' : 'md:max-w-lg',
         )}
       >
         {title !== undefined && (
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-            <h2 className="font-display text-lg font-semibold">{title}</h2>
+            <h2 className="font-display text-lg font-medium">{title}</h2>
             <button className="icon-btn size-9" onClick={onClose} aria-label="Close">
               <X className="size-4" />
             </button>
@@ -253,8 +293,8 @@ export function Sheet({
 export function Empty({ icon, title, children, action }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-6 py-16 text-center">
-      <div className="mb-4 flex size-16 items-center justify-center rounded-3xl bg-brand text-white shadow-xl shadow-accent/30">{icon}</div>
-      <h3 className="font-display text-xl font-semibold">{title}</h3>
+      <div className="mb-4 text-ink-3">{icon}</div>
+      <h3 className="font-display text-xl font-medium">{title}</h3>
       {children && <p className="mt-2 text-sm text-ink-2">{children}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>
@@ -269,8 +309,8 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           key={o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'rounded-lg px-3 py-1.5 text-xs font-semibold transition',
-            value === o.value ? 'bg-surface-2 text-ink shadow' : 'text-ink-3 hover:text-ink',
+            'rounded-lg px-3 py-1.5 text-xs font-medium transition',
+            value === o.value ? 'bg-selected text-ink' : 'text-ink-3 hover:text-ink',
           )}
         >
           {o.label}

@@ -43,19 +43,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex max-w-md animate-rise items-center gap-3 rounded-2xl border border-line-strong bg-surface-2/95 py-2.5 pr-2 pl-3.5 text-sm shadow-2xl shadow-black/40 backdrop-blur-xl"
+            className="pointer-events-auto flex max-w-md animate-rise items-center gap-3 rounded-2xl border border-line-strong bg-surface-2 py-2.5 pr-2 pl-3.5 text-sm shadow-xl shadow-black/25"
           >
             {t.tone === 'success' ? (
               <CheckCircle2 className="size-4 shrink-0 text-completed" />
             ) : t.tone === 'error' ? (
               <TriangleAlert className="size-4 shrink-0 text-dropped" />
             ) : (
-              <Info className="size-4 shrink-0 text-accent-ink" />
+              <Info className="size-4 shrink-0 text-ink-3" />
             )}
             <span className="min-w-0 flex-1">{t.message}</span>
             {t.action && (
               <button
-                className="rounded-lg px-2.5 py-1 text-xs font-bold text-accent-ink hover:bg-accent/15"
+                className="rounded-lg px-2.5 py-1 text-xs font-medium text-accent-ink hover:bg-hover"
                 onClick={() => {
                   t.action!.onClick()
                   dismiss(t.id)

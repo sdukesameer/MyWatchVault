@@ -17,11 +17,11 @@ export const STATUS_LABEL: Record<Status, string> = {
 
 /** Tailwind classes per status: dot/text colour and a soft background. */
 export const STATUS_TONE: Record<Status, { text: string; bg: string; dot: string }> = {
-  watching: { text: 'text-watching', bg: 'bg-watching/15', dot: 'bg-watching' },
-  'plan-to-watch': { text: 'text-plan', bg: 'bg-plan/15', dot: 'bg-plan' },
-  completed: { text: 'text-completed', bg: 'bg-completed/15', dot: 'bg-completed' },
-  'on-hold': { text: 'text-hold', bg: 'bg-hold/15', dot: 'bg-hold' },
-  dropped: { text: 'text-dropped', bg: 'bg-dropped/15', dot: 'bg-dropped' },
+  watching: { text: 'text-watching', bg: 'bg-watching/10', dot: 'bg-watching' },
+  'plan-to-watch': { text: 'text-plan', bg: 'bg-plan/10', dot: 'bg-plan' },
+  completed: { text: 'text-completed', bg: 'bg-completed/10', dot: 'bg-completed' },
+  'on-hold': { text: 'text-hold', bg: 'bg-hold/10', dot: 'bg-hold' },
+  dropped: { text: 'text-dropped', bg: 'bg-dropped/10', dot: 'bg-dropped' },
 }
 
 /**
@@ -45,7 +45,7 @@ export function sized(url: string | null | undefined, width: 'w185' | 'w342' | '
   return url.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[a-z0-9]+\//, `$1${width}/`)
 }
 
-/** Deterministic gradient for a title with no artwork, so placeholders differ. */
+/** Deterministic hue for a title with no artwork, so placeholders differ. */
 export function hueOf(s: string): number {
   let h = 0
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
