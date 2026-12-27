@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, isTmdbImage, sized } from './format'
+import { ago, isTmdbImage, relativeDayInline, sized } from './format'
 
 describe('TMDB image URLs', () => {
   it('recognises only the real TMDB image host', () => {
@@ -16,6 +16,16 @@ describe('TMDB image URLs', () => {
     const other = 'https://evil.example/image.tmdb.org/t/p/original/a.jpg'
     expect(sized(other, 'w342')).toBe(other)
     expect(sized(null, 'w342')).toBeNull()
+  })
+})
+
+describe('relativeDayInline', () => {
+  it('keeps the capital of a weekday only', () => {
+    const now = new Date(2026, 11, 14, 12).getTime()
+    const at = (day: number) => new Date(2026, 11, day, 18).getTime() / 1000
+    const saturday = new Date(2026, 11, 19).toLocaleDateString(undefined, { weekday: 'long' })
+    expect(relativeDayInline(at(15), now)).toBe('tomorrow')
+    expect(relativeDayInline(at(19), now)).toBe(saturday)
   })
 })
 

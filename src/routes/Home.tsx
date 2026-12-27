@@ -8,7 +8,7 @@ import { TitleCard } from '@/components/Cards'
 import { useSearchPalette } from '@/components/SearchPalette'
 import { Empty, EpisodeStrip, Rail } from '@/components/ui'
 import { useTitleActions } from '@/lib/actions'
-import { KIND_LABEL, airTime, countdown, plural, relativeDay } from '@/lib/format'
+import { KIND_LABEL, airTime, countdown, plural, relativeDay, relativeDayInline } from '@/lib/format'
 import { useTitles } from '@/lib/queries'
 import { airing, availableNow, continueWatching, newEpisodes, recentlyCompleted, watchlist } from '@/lib/select'
 import { cn } from '@/lib/cn'
@@ -103,7 +103,7 @@ function Hero({ items, label }: { items: Title[]; label: string }) {
           {t.nextEpisode && (
             <div className="mt-3 inline-flex items-center gap-2 text-xs text-ink-2">
               <CalendarDays className="size-3.5 text-ink-3" />
-              {t.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${t.nextEpisode.number} airs`} {relativeDay(t.nextEpisode.airingAt).toLowerCase()} · {airTime(t.nextEpisode)}
+              {t.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${t.nextEpisode.number} airs`} {relativeDayInline(t.nextEpisode.airingAt)} · {airTime(t.nextEpisode)}
             </div>
           )}
 

@@ -63,6 +63,10 @@ export function relativeDay(unixSeconds: number, now = Date.now()): string {
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
+/** For the middle of a sentence: "airs tomorrow", but "airs Saturday". */
+export const relativeDayInline = (unixSeconds: number, now = Date.now()) =>
+  relativeDay(unixSeconds, now).replace(/^(Today|Tomorrow|Yesterday)$/, (d) => d.toLowerCase())
+
 export const timeOf = (unixSeconds: number) => new Date(unixSeconds * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 /** The clock time of an air date, or "Time TBA" when the catalogue only gave the day. */

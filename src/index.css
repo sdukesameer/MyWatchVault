@@ -156,8 +156,9 @@
 
 @utility glass {
   background: color-mix(in oklab, var(--color-bg) 72%, transparent);
-  backdrop-filter: blur(18px) saturate(1.4);
+  /* The standard one last: the build keeps only the last if they are the other way round. */
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
 }
 
 @utility skeleton {

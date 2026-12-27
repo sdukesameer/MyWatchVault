@@ -7,7 +7,7 @@ import { AddButton, useOwned } from '@/components/Cards'
 import { Poster } from '@/components/Poster'
 import { Empty } from '@/components/ui'
 import { api } from '@/lib/api'
-import { countdown, plural, relativeDay } from '@/lib/format'
+import { countdown, plural, relativeDayInline } from '@/lib/format'
 import { usePageTitle } from '@/lib/scroll'
 import { Header, MetaRow, SimilarRail } from './TitlePage'
 
@@ -67,7 +67,7 @@ export default function Preview() {
         {d.nextEpisode && (
           <div className="mt-4 inline-flex items-center gap-2 text-sm text-ink-2">
             <CalendarClock className="size-4 text-ink-3" />
-            {d.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${d.nextEpisode.number}`} {relativeDay(d.nextEpisode.airingAt).toLowerCase()} ({countdown(d.nextEpisode.airingAt)})
+            {d.nextEpisode.name === 'Release' ? 'Releases' : `Episode ${d.nextEpisode.number}`} {relativeDayInline(d.nextEpisode.airingAt)} ({countdown(d.nextEpisode.airingAt)})
           </div>
         )}
       </Header>

@@ -6,7 +6,7 @@
   "description": "Track anime, series and movies: what you watched, what's airing next, and what to watch after.",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vitest run && tsc -b && vite build && node scripts/check-csp.mjs && node scripts/check-bundle-secrets.mjs",
+    "build": "vitest run && tsc -b && vite build && node scripts/check-css.mjs && node scripts/check-csp.mjs && node scripts/check-bundle-secrets.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
