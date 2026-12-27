@@ -18,10 +18,7 @@ This repository is public. Never put secrets, private details or notes about sec
 - On a real phone: that a notification arrives and opens the right title, and that the Home Screen icon looks right in dark mode. An iPhone keeps the old icon until the app is removed and added again; notifications may then need turning on again.
 - Editing on the live site since the last release. It was tested on a local copy, because it would change real data.
 
-**Still to do:** nothing is promised. Two ideas, only if the owner asks:
-
-- Keep the browser checks in the repository. The ones used for the last release (fast taps, Back and refresh position, offline, a missing screen file, worst-case data) were temporary scripts and are not here. Only the unit tests are.
-- Discover has no AI picks on the live site until the owner presses the button there.
+**Still to do:** nothing is promised. Discover has no AI picks on the live site until the owner presses the button there.
 
 ## Start on a new computer
 
@@ -96,7 +93,18 @@ npm run typecheck
 npm run build     # also runs the tests, and the CSS, CSP and secret checks
 ```
 
-For a change people can see, also open it at 320, 390 and 1440 px, in dark and light, with worst-case data: very long names, long single words, Japanese and Arabic names, a 1,000-episode show, 1,000 titles, one title and none.
+For a change people can see, or one to loading, editing or moving around, also run:
+
+```bash
+npm run test:browser            # everything, about a minute
+npm run test:browser flow       # or only: contrast, flow, behaviour, build, screens
+```
+
+- It needs Google Chrome installed. For Edge, set `CHROME_CHANNEL=msedge`.
+- It starts its own servers on ports 5298 and 5299, with a new temporary database and no keys, and blocks other hosts. It can't reach the live vault or your local data.
+- It covers a click-through, fast taps on a slow server, Back and refresh, a server that is down, a private vault, a missing screen file, and every screen from 320 to 1440 px with worst-case data, one title and none. The titles are in `tests/browser/data.mjs`.
+- It finds errors, overflow and tiny buttons, not ugliness. Look at the screenshots too; the folder is printed at the end.
+- It does not run on GitHub or Netlify. Real artwork, notifications and real phones are not covered.
 
 ## Release
 

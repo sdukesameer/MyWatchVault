@@ -39,7 +39,8 @@ netlify/
   functions/  auth, titles, transfer, catalog, sync, sync-scheduled, discover
   lib/        db, auth, catalogue clients, refresh, AI, rate limiting
 public/     manifest, service worker, icons, security headers (_headers)
-scripts/    build guards: strict CSP check, no server secrets in the bundle
+scripts/    build guards: menu blur, strict CSP, no server secrets in the bundle
+tests/browser/  checks in a real browser: click-through, slow or lost connections, every screen with worst-case data
 ```
 
 **Auth.** Anyone with the link can browse (set `PUBLIC_READ=false` to require the passcode for reading too). Editing needs the admin passcode, which issues a signed, HttpOnly session cookie that lasts 30 days. Login attempts are rate-limited per IP and globally.
@@ -79,7 +80,8 @@ With no `TURSO_DATABASE_URL`, a local SQLite file in `.data/` is used. With no p
 ```bash
 npm test               # unit tests (vitest)
 npm run typecheck
-npm run build          # tests + typecheck + build + CSP and bundle-secret checks
+npm run build          # tests + typecheck + build + CSS, CSP and bundle-secret checks
+npm run test:browser   # the app in Chrome, on a temporary database (about a minute)
 ```
 
 On Windows, run these from PowerShell rather than Git Bash: a lower-case drive letter in Git Bash makes vitest load React twice.
