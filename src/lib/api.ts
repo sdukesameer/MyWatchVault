@@ -91,7 +91,7 @@ export const api = {
     request<{ matches: (Candidate | null | 'pending')[] }>('/api/catalog/identify', { method: 'POST', json: { items } }),
 
   syncStatus: () => request<SyncStatus>('/api/sync'),
-  sync: (ids?: string[]) => request<SyncReport>('/api/sync', { method: 'POST', json: { ids } }),
+  sync: (what: { ids?: string[]; all?: boolean; before?: string; skip?: number }) => request<SyncReport>('/api/sync', { method: 'POST', json: what }),
   clearNews: () => request<{ ok: true }>('/api/sync', { method: 'POST', json: { clearNews: true } }),
 
   pushKey: () => request<{ publicKey: string }>('/api/push/key'),

@@ -1,4 +1,4 @@
-import { APP, CARD, appears, ok, open, runAll, scrollTo, scrollY, until, wait } from './helpers.mjs'
+import { APP, CARD, PHONE, appears, ok, open, runAll, scrollTo, scrollY, until, wait } from './helpers.mjs'
 
 const near = (a, b) => Math.abs(a - b) < 5
 const library = async (p) => {
@@ -92,6 +92,51 @@ export async function behaviour(browser) {
       await p.goto(`${APP}/title/w-long`)
       await wait(1200)
       ok('a title opened from a notification starts at the top', (await scrollY(p)) === 0, await scrollY(p))
+    },
+    'sync count': async () => {
+      const p = await open(browser, { ...PHONE, viewport: { width: 320, height: 700 } })
+      const asked = []
+      await p.route('**/api/sync', async (route) => {
+        if (route.request().method() !== 'POST') return route.continue()
+        asked.push(route.request().postDataJSON())
+        await wait(500)
+        const left = [500, 300, 0][asked.length - 1] ?? 0
+        await route.fulfill({ json: { checked: 200, updated: 200, failed: 0, newContent: [], remaining: left, before: 'run-1' } })
+      })
+      await p.goto(`${APP}/settings`)
+      const sync = p.getByRole('button', { name: 'Sync now', exact: true })
+      await sync.click()
+      const header = p.locator('header')
+      ok('sync counts up in steps', (await appears(header.getByText('200/700'))) && (await appears(header.getByText('400/700'))))
+      const extra = await p.evaluate(() => document.querySelector('header').scrollWidth - document.documentElement.clientWidth)
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT })
+      ok('and the count fits a 320px header', extra <= 0, `${extra}px over`)
+      ok('and ends with the total', await appears(p.getByText('700 checked. Everything is up to date')))
+      ok('every step belongs to one run over all titles', asked.length === 3 && asked.every((a) => a.all) && asked[2].before === 'run-1')
+    },
+    'sync cut off': async () => {
+      const p = await open(browser)
+      const asked = []
+      let down = false
+      await p.route('**/api/sync', async (route) => {
+        if (route.request().method() !== 'POST') return route.continue()
+        const body = route.request().postDataJSON()
+        if (body.ids) return route.fulfill({ json: { checked: 1, updated: 1, failed: 0, newContent: [], remaining: 0 } })
+        if (down) return route.abort()
+        asked.push(body)
+        down = asked.length === 1
+        // The second run: 25 fail and are skipped past, then the rest are done.
+        const [updated, failed, remaining] = [[100, 0, 200], [0, 25, 200], [175, 0, 25]][asked.length - 1]
+        await route.fulfill({ json: { checked: updated, updated, failed, newContent: [], remaining, before: 'run-1' } })
+      })
+      await p.goto(`${APP}/settings`)
+      const sync = p.getByRole('button', { name: 'Sync now', exact: true })
+      await sync.click()
+      ok('a sync that loses its connection says where it stopped', await appears(p.getByText('Stopped at 100/300'), 9000))
+      down = false
+      await sync.click()
+      ok('and carries on from there, past titles that fail', await appears(p.getByText("275 checked. 25 couldn't be checked")))
+      ok('without starting over', asked[1]?.before === 'run-1' && asked[2]?.skip === 25, JSON.stringify(asked))
     },
     'server down': async () => {
       const p = await open(browser)

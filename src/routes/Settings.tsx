@@ -489,13 +489,13 @@ export default function Settings() {
         {editor ? <Notifications /> : <p className="text-sm text-ink-3">Unlock editing to turn on notifications.</p>}
       </Section>
 
-      <Section icon={<RefreshCw className="size-4" />} title="Sync" desc="New seasons, episode counts, air dates and artwork are refreshed every hour on the server. You can also sync now.">
+      <Section icon={<RefreshCw className="size-4" />} title="Sync" desc="New seasons, episode counts, air dates and artwork are refreshed on the server, about once a day for each title. Sync now checks every title at once.">
         <div className="flex flex-wrap items-center gap-4">
           <button className="btn-primary" disabled={!editor || sync.running} onClick={() => void sync.run()}>
-            <RefreshCw className={cn('size-4', sync.running && 'animate-spin')} /> {sync.running ? `Syncing… ${sync.checked} done` : 'Sync now'}
+            <RefreshCw className={cn('size-4', sync.running && 'animate-spin')} /> {sync.running ? 'Syncing…' : 'Sync now'}
           </button>
           <div className="text-sm text-ink-3">
-            Last full sync {ago(status.data?.lastSync)}
+            {sync.progress ? `Checking ${sync.progress}` : `Last full sync ${ago(status.data?.lastSync)}`}
             {status.data?.stale ? ` · ${status.data.stale} due` : ''}
             {missingArt === undefined ? '' : missingArt ? ` · ${missingArt.toLocaleString()} without artwork` : ' · all artwork present'}
           </div>

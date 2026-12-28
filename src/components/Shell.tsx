@@ -19,14 +19,15 @@ const NAV = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
-export function Logo({ className }: { className?: string }) {
+/** `compact` drops the name on phones, to make room beside it. */
+export function Logo({ className, compact }: { className?: string; compact?: boolean }) {
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
         <rect width="32" height="32" rx="8" className="fill-art-accent" />
         <path d="M12 10v12l10-6z" className="fill-on-accent" />
       </svg>
-      <span className="font-display text-lg font-medium">WatchVault</span>
+      <span className={cn('font-display text-lg font-medium', compact && 'max-sm:sr-only')}>WatchVault</span>
     </div>
   )
 }
@@ -36,17 +37,18 @@ function SyncIndicator() {
   const status = useSyncStatus()
   const editor = useSession().data?.editor
   const label = sync.running
-    ? `Syncing… ${sync.checked} checked${sync.remaining ? `, ${sync.remaining} to go` : ''}`
+    ? `Checking ${sync.progress || 'for new episodes'}`
     : `Synced ${ago(status.data?.lastSync)}`
   return (
     <button
-      className="icon-btn"
-      title={editor ? `${label} — click to sync now` : label}
+      className={cn('icon-btn', sync.progress && 'w-auto gap-1.5 px-2 disabled:opacity-100')}
+      title={editor && !sync.running ? `${label} — click to sync now` : label}
       aria-label={label}
       disabled={!editor || sync.running}
       onClick={() => void sync.run()}
     >
       <RefreshCw className={cn('size-[18px]', sync.running && 'animate-spin text-accent-ink')} />
+      {sync.progress && <span className="text-xs text-ink-3 tabular-nums">{sync.progress}</span>}
     </button>
   )
 }
@@ -88,6 +90,7 @@ function LockButton() {
 export function Shell({ children }: { children: ReactNode }) {
   const openSearch = useSearchPalette()
   const { pathname } = useLocation()
+  const sync = useSync()
   useScrollMemory()
   usePageTitle(NAV.find((n) => n.to === pathname)?.label)
   const immersive = pathname.startsWith('/title/') || pathname.startsWith('/preview') || pathname === '/'
@@ -137,7 +140,7 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="flex h-14 items-center">
-          <Logo />
+          <Logo compact={Boolean(sync.progress)} />
         </div>
         <div className="flex items-center">
           <SyncIndicator />

@@ -105,6 +105,8 @@ export interface Details extends Candidate {
   seasons: Season[]
   nextEpisode: NextEpisode | null
   airStatus: string | null
+  /** AniList didn't answer, so exact air times and its fresher episode counts are missing. */
+  partial?: boolean
 }
 
 export type TitlePatch = Partial<
@@ -140,6 +142,10 @@ export interface SyncReport {
   updated: number
   newContent: string[]
   remaining: number
+  /** Lookups that failed. They stay first in line, so a run over the whole vault skips past them. */
+  failed: number
+  /** Checking the whole vault: send this back with the next call to carry on with the same run. */
+  before?: string
 }
 
 export interface AiPick extends Candidate {

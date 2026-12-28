@@ -503,7 +503,7 @@ export async function details(ref: Ref): Promise<Details | null> {
       }
     }
     if (!d && ref.tvmazeId) d = await tvmazeDetails(ref.tvmazeId)
-    return d
+    return d && ctx.partial ? { ...d, partial: true } : d
   })
 }
 
@@ -550,6 +550,8 @@ export async function detailsFor(t: Pick<Title, 'title' | 'kind' | 'year' | 'tmd
   if (!d && ref === t) {
     const match = await identify(t.title, { kind: t.kind, year: t.year })
     if (match && (match.tmdbId !== t.tmdbId || match.anilistId !== t.anilistId || match.tvmazeId !== t.tvmazeId)) d = await details(match)
+    // Found by name because AniList, its usual source, gave nothing.
+    if (d && t.anilistId && !match?.anilistId) d = { ...d, partial: true }
   }
   return d
 }

@@ -47,7 +47,7 @@ tests/browser/  checks in a real browser: click-through, slow or lost connection
 
 **Notifications.** Web Push, sent by a scheduled function every 10 minutes. The VAPID keys are derived from `SESSION_SECRET` (or the passcode), so there is nothing extra to configure; changing `SESSION_SECRET` means turning notifications on again on each device. Shows that only have an air date, not a time, go in the daily summary rather than a timed alert.
 
-**Sync.** Seasons store `watched`, `total` and `aired`, so "new episodes" means aired and unwatched, and is flagged only when a sync actually finds more. The hourly job refreshes titles older than 20 hours, and opening the app triggers a quiet catch-up if the last sync was more than 6 hours ago.
+**Sync.** Seasons store `watched`, `total` and `aired`, so "new episodes" means aired and unwatched, and is flagged only when a sync actually finds more. The hourly job refreshes titles older than 20 hours, and opening the app triggers a quiet catch-up if the last sync was more than 6 hours ago. The Sync button checks every title except dropped ones, and shows how many are done.
 
 ## Environment variables (Netlify)
 

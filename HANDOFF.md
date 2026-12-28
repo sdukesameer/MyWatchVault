@@ -8,10 +8,10 @@ This repository is public. Never put secrets, private details or notes about sec
 
 | | |
 |---|---|
-| **Live** | https://mywatchvault.netlify.app, app code at `90ba8a4`. Every push to `main` deploys it |
+| **Live** | https://mywatchvault.netlify.app, app code as on `main`. Every push to `main` deploys it |
 | **Code** | `sdukesameer/MyWatchVault`, branch `main`. No open work on other branches |
 | **Data** | Turso, reached only by the Netlify Functions. About 440 titles |
-| **Checks** | Lint and types clean, 82 tests pass, no known vulnerabilities in the packages the app ships |
+| **Checks** | Lint and types clean, 87 tests pass, no known vulnerabilities in the packages the app ships |
 
 **Not checked yet**
 
@@ -82,7 +82,7 @@ npm run dev      # http://localhost:5173, app and API together
 
 - `netlify.toml` answers 404 for a missing file under `/assets`. Without that, the page fallback answered with HTML that was then cached for a year. Keep it above the fallback.
 - Raise `VERSION` in `public/sw.js` when the icon, manifest or caching rules change, or old copies can stay.
-- The sync works in small batches, because a request has about 10 seconds. It runs every hour and refreshes titles older than 20 hours. Alerts go out every 10 minutes.
+- The sync works in small batches, because a request has about 10 seconds. It runs every hour and refreshes titles older than 20 hours, never dropped ones. The Sync button checks every title, due or not, and shows the count; before that it often said "0 checked". Quiet runs, such as after an import, still take only what is due. Alerts go out every 10 minutes.
 - Changing `SESSION_SECRET`, or the passcode when there is no secret, signs everyone out and means turning notifications on again on each device.
 
 ## Before a commit
@@ -102,7 +102,7 @@ npm run test:browser flow       # or only: contrast, flow, behaviour, build, scr
 
 - It needs Google Chrome installed. For Edge, set `CHROME_CHANNEL=msedge`.
 - It starts its own servers on ports 5298 and 5299, with a new temporary database and no keys, and blocks other hosts. It can't reach the live vault or your local data.
-- It covers a click-through, fast taps on a slow server, Back and refresh, a server that is down, a private vault, a missing screen file, and every screen from 320 to 1440 px with worst-case data, one title and none. The titles are in `tests/browser/data.mjs`.
+- It covers a click-through, fast taps on a slow server, the sync count, Back and refresh, a server that is down, a private vault, a missing screen file, and every screen from 320 to 1440 px with worst-case data, one title and none. The titles are in `tests/browser/data.mjs`.
 - It finds errors, overflow and tiny buttons, not ugliness. Look at the screenshots too; the folder is printed at the end.
 - It does not run on GitHub or Netlify. Real artwork, notifications and real phones are not covered.
 

@@ -178,15 +178,15 @@ export async function getTitles(ids: string[]): Promise<Title[]> {
 }
 
 /** Titles whose metadata is the stalest, for the background sync. */
-export async function staleTitles(limit: number, olderThanIso: string): Promise<Title[]> {
+export async function staleTitles(limit: number, olderThanIso: string, skip = 0): Promise<Title[]> {
   const c = await db()
   const res = await c.execute({
     sql: `SELECT data FROM titles
           WHERE status != 'dropped' AND (synced_at IS NULL OR synced_at < ?)
           ORDER BY CASE status WHEN 'watching' THEN 0 WHEN 'plan-to-watch' THEN 1 WHEN 'on-hold' THEN 2 ELSE 3 END,
                    synced_at IS NOT NULL, synced_at
-          LIMIT ?`,
-    args: [olderThanIso, limit],
+          LIMIT ? OFFSET ?`,
+    args: [olderThanIso, limit, skip],
   })
   return res.rows.map((r) => parseRow(r.data)).filter((t): t is Title => t !== null)
 }
