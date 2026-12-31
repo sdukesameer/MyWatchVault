@@ -11,7 +11,7 @@ This repository is public. Never put secrets, private details or notes about sec
 | **Live** | https://mywatchvault.netlify.app, app code as on `main`. Every push to `main` deploys it |
 | **Code** | `sdukesameer/MyWatchVault`, branch `main`. No open work on other branches |
 | **Data** | Turso, reached only by the Netlify Functions. About 440 titles |
-| **Checks** | Lint and types clean, 120 tests pass, no known vulnerabilities in the packages the app ships |
+| **Checks** | Lint and types clean, 122 tests pass, no known vulnerabilities in the packages the app ships |
 
 **Not checked yet**
 

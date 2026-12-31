@@ -130,6 +130,8 @@ interface TmdbItem {
   media_type?: string
   title?: string
   name?: string
+  original_title?: string
+  original_name?: string
   original_language?: string
   origin_country?: string[]
   genre_ids?: number[]
@@ -417,8 +419,18 @@ const relevance = (q: string, c: Candidate) => {
   return 0
 }
 
+interface Found {
+  results: Candidate[]
+  /** A source failed, so something may be missing. */
+  partial: boolean
+  /** Results that carry the searched name as another title, such as "Shingeki no Kyojin". */
+  otherName: Set<Candidate>
+}
+
 /** Search every source and merge duplicates (the same anime on TMDB and AniList). */
-export async function search(q: string): Promise<Candidate[]> {
+export const search = async (q: string): Promise<Candidate[]> => (await searchAll(q)).results
+
+async function searchAll(q: string): Promise<Found> {
   return cached(`search:${q.toLowerCase()}`, 30 * 60_000, async (ctx) => {
     const [tm, al, tv] = await Promise.allSettled([
       hasTmdb()
@@ -429,10 +441,14 @@ export async function search(q: string): Promise<Candidate[]> {
     ])
 
     const out: Candidate[] = []
+    const otherName = new Set<Candidate>()
+    const called = (names: (string | null | undefined)[]) => names.some((n) => n && closeness(q, n) > 0)
     if (tm.status === 'fulfilled' && tm.value) {
       for (const m of tm.value.results ?? []) {
         if (m.media_type !== 'tv' && m.media_type !== 'movie') continue
-        out.push(fromTmdb(m, m.media_type))
+        const c = fromTmdb(m, m.media_type)
+        out.push(c)
+        if (called([m.original_title, m.original_name])) otherName.add(c)
       }
     }
     if (tv.status === 'fulfilled' && tv.value) for (const r of tv.value.slice(0, 6)) out.push(fromTvmaze(r.show))
@@ -444,6 +460,7 @@ export async function search(q: string): Promise<Candidate[]> {
         const twin = out.find(
           (o) => o.kind === c.kind && o.anilistId === null && keys.has(titleKey(o.title)) && (!o.year || !c.year || Math.abs(o.year - c.year) <= 1),
         )
+        if (called([m.title?.english, m.title?.romaji, ...(m.synonyms ?? [])])) otherName.add(twin ?? c)
         if (twin) {
           // Same show: keep TMDB's seasons/backdrop, add AniList's id for air times.
           twin.anilistId = c.anilistId
@@ -464,11 +481,12 @@ export async function search(q: string): Promise<Candidate[]> {
     if (!out.length && [tm, al, tv].every((r) => r.status === 'rejected')) {
       throw new Error('Every catalogue is unreachable right now')
     }
-    return out
+    const results = out
       .map((c, i) => ({ c, i, r: relevance(q, c) }))
       .sort((a, b) => b.r - a.r || a.i - b.i)
       .map((x) => x.c)
       .slice(0, 14)
+    return { results, partial: ctx.partial, otherName }
   })
 }
 
@@ -501,17 +519,19 @@ const sameEntry = (a: Candidate, b: Candidate) =>
 /**
  * `search` for someone typing: when nothing solid carries that name, it also looks for what they probably
  * meant. Kept apart from `search`, which matches imports and syncs and must not guess.
- * `complete` is false when that second look failed, so the answer shouldn't be kept.
+ * `complete` is false when a source or that second look failed, so the answer shouldn't be kept.
  */
 export async function searchLoosely(q: string): Promise<{ results: Candidate[]; complete: boolean }> {
-  const found = await search(q)
+  const { results: found, partial, otherName } = await searchAll(q)
   // An obscure entry can carry the misspelling itself, so a name alone isn't solid: it needs artwork and votes.
   const solid = (c: Candidate) => Boolean(c.poster && c.score)
-  if (q.length < 4 || found.some((c) => (relevance(q, c) >= 2 || closeness(q, c.title) > 0) && solid(c))) return { results: found, complete: true }
+  if (q.length < 4 || found.some((c) => (relevance(q, c) >= 2 || closeness(q, c.title) > 0 || otherName.has(c)) && solid(c))) return { results: found, complete: !partial }
 
   const guess = async () => {
     const name = await meant(q)
-    return name ? (await search(name)).filter((c) => relevance(name, c) >= 2 || closeness(name, c.title) > 0) : []
+    if (!name) return { extra: [], partial: false }
+    const second = await searchAll(name)
+    return { extra: second.results.filter((c) => relevance(name, c) >= 2 || closeness(name, c.title) > 0), partial: second.partial }
   }
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<null>((done) => {
@@ -522,7 +542,7 @@ export async function searchLoosely(q: string): Promise<{ results: Candidate[]; 
   clearTimeout(timer)
 
   const all: Candidate[] = []
-  for (const c of [...found, ...(guessed ?? [])]) {
+  for (const c of [...found, ...(guessed?.extra ?? [])]) {
     const at = all.findIndex((x) => sameEntry(x, c))
     if (at < 0) all.push(c)
     else {
@@ -537,7 +557,7 @@ export async function searchLoosely(q: string): Promise<{ results: Candidate[]; 
     .sort((a, b) => b.rank - a.rank || b.near - a.near || a.i - b.i)
     .map((x) => x.c)
     .slice(0, 14)
-  return { results, complete: guessed !== null }
+  return { results, complete: !partial && guessed !== null && !guessed.partial }
 }
 
 /** Full details by id. Anime with both ids get TMDB's seasons and AniList's air time. */
