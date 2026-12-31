@@ -15,6 +15,7 @@
  *    times for TV episodes.
  */
 import type { Candidate, Details, Kind, NextEpisode, Season, Title } from '../../shared/types.ts'
+import { closeness, corrected, withoutSeason } from '../../shared/fuzzy.ts'
 import { titleKey } from '../../shared/progress.ts'
 import { toGenres } from '../../shared/normalize.ts'
 import { env } from './env.ts'
@@ -469,6 +470,74 @@ export async function search(q: string): Promise<Candidate[]> {
       .map((x) => x.c)
       .slice(0, 14)
   })
+}
+
+/**
+ * What a misspelled title probably meant, from Wikipedia's typo-tolerant title search. TMDB and AniList
+ * match the letters they are given, so "incepton" finds nothing there.
+ */
+function meant(q: string): Promise<string | null> {
+  return cached(`meant:${q.toLowerCase()}`, 24 * 60 * 60_000, async () => {
+    const typed = withoutSeason(q)
+    const url = `https://en.wikipedia.org/w/api.php?action=opensearch&profile=fuzzy&redirects=resolve&limit=6&format=json&search=${encodeURIComponent(typed)}`
+    const res = await getJSON<[string, string[]]>(url, { timeoutMs: 2500, retries: 0, init: { headers: { 'User-Agent': 'title-spelling-lookup/1.0' } } })
+    // Refused: throwing keeps that from being remembered as "no suggestion".
+    if (!res) throw new Upstream('spelling lookup refused')
+    const [name] = (res[1] ?? [])
+      .map((n) => withoutSeason(n).replace(/\s*\([^)]*\)\s*$/, '').trim())
+      .filter(Boolean)
+      .sort((a, b) => closeness(typed, b) - closeness(typed, a))
+    if (!name) return null
+    // "avengrs" becomes "avengers", which finds them all, and not only the first film suggested.
+    const better = corrected(typed, name) ?? name.split(': ')[0].trim()
+    return titleKey(better) === titleKey(q) ? null : better
+  })
+}
+
+/** The same work from two searches, one of them perhaps without its TMDB id. */
+const sameEntry = (a: Candidate, b: Candidate) =>
+  Boolean((a.tmdbId && a.tmdbId === b.tmdbId && a.tmdbType === b.tmdbType) || (a.anilistId && a.anilistId === b.anilistId) || (a.tvmazeId && a.tvmazeId === b.tvmazeId))
+
+/**
+ * `search` for someone typing: when nothing solid carries that name, it also looks for what they probably
+ * meant. Kept apart from `search`, which matches imports and syncs and must not guess.
+ * `complete` is false when that second look failed, so the answer shouldn't be kept.
+ */
+export async function searchLoosely(q: string): Promise<{ results: Candidate[]; complete: boolean }> {
+  const found = await search(q)
+  // An obscure entry can carry the misspelling itself, so a name alone isn't solid: it needs artwork and votes.
+  const solid = (c: Candidate) => Boolean(c.poster && c.score)
+  if (q.length < 4 || found.some((c) => (relevance(q, c) >= 2 || closeness(q, c.title) > 0) && solid(c))) return { results: found, complete: true }
+
+  const guess = async () => {
+    const name = await meant(q)
+    return name ? (await search(name)).filter((c) => relevance(name, c) >= 2 || closeness(name, c.title) > 0) : []
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<null>((done) => {
+    timer = setTimeout(() => done(null), 4000)
+  })
+  // Only a bonus: if it fails or is slow, the plain results still go out.
+  const guessed = await Promise.race([guess().catch(() => null), late])
+  clearTimeout(timer)
+
+  const all: Candidate[] = []
+  for (const c of [...found, ...(guessed ?? [])]) {
+    const at = all.findIndex((x) => sameEntry(x, c))
+    if (at < 0) all.push(c)
+    else {
+      // The entry with a TMDB id has the seasons and the backdrop; the other may know the AniList id.
+      const [best, other] = !all[at].tmdbId && c.tmdbId ? [c, all[at]] : [all[at], c]
+      all[at] = { ...best, anilistId: best.anilistId ?? other.anilistId, malId: best.malId ?? other.malId, poster: best.poster ?? other.poster, score: best.score ?? other.score }
+    }
+  }
+  const rank = (c: Candidate) => (relevance(q, c) === 3 ? 2 : closeness(q, c.title) > 0 && solid(c) ? 1 : 0)
+  const results = all
+    .map((c, i) => ({ c, i, rank: rank(c), near: closeness(q, c.title) }))
+    .sort((a, b) => b.rank - a.rank || b.near - a.near || a.i - b.i)
+    .map((x) => x.c)
+    .slice(0, 14)
+  return { results, complete: guessed !== null }
 }
 
 /** Full details by id. Anime with both ids get TMDB's seasons and AniList's air time. */

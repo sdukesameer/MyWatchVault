@@ -279,7 +279,7 @@ function FixMatch({ t, open, onClose }: { t: Title; open: boolean; onClose: () =
     queryKey: ['catalog-search', term],
     queryFn: ({ signal }) => api.search(term, signal),
     enabled: open && term.length >= 2,
-    staleTime: 10 * 60_000,
+    staleTime: (x) => (x.state.data?.length ? 10 * 60_000 : 0),
   })
 
   async function pick(c: Candidate) {

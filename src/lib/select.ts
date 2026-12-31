@@ -1,4 +1,5 @@
 import type { Kind, Status, Title } from '@shared/types'
+import { closest, fold } from '@shared/fuzzy'
 import { isEpisodic, nextUp, unwatchedAired, watchedCount } from '@shared/progress'
 
 const byRecent = (a: Title, b: Title) => b.updatedAt.localeCompare(a.updatedAt)
@@ -50,24 +51,21 @@ export interface LibraryFilter {
 export const kindMatches = (k: Kind, f: KindFilter) =>
   f === 'all' || (f === 'anime' ? k.startsWith('anime') : f === 'movie' ? k === 'movie' : k === 'series')
 
-/** Without accents or punctuation, so "pokemon" finds "Pokémon". Words stay apart: "the r" is not in "Mother". */
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .trim()
+const inFilters = (t: Title, f: LibraryFilter) =>
+  kindMatches(t.kind, f.kind) &&
+  (f.status === 'all' || (f.status === 'new' ? t.hasNew : t.status === f.status)) &&
+  (!f.genre || t.genres.includes(f.genre)) &&
+  (!f.minRating || t.rating >= f.minRating)
+
+/** For a search with no real match, probably a typo: the closest names within the other filters, best first. */
+export const closestInLibrary = (ts: Title[], f: LibraryFilter) => closest(f.q, ts.filter((t) => inFilters(t, f)))
 
 export function filterLibrary(ts: Title[], f: LibraryFilter): Title[] {
   const q = f.q.trim().toLowerCase()
   const folded = fold(q)
   const out = ts.filter(
     (t) =>
-      kindMatches(t.kind, f.kind) &&
-      (f.status === 'all' || (f.status === 'new' ? t.hasNew : t.status === f.status)) &&
-      (!f.genre || t.genres.includes(f.genre)) &&
-      (!f.minRating || t.rating >= f.minRating) &&
+      inFilters(t, f) &&
       (!q || t.title.toLowerCase().includes(q) || (folded && fold(t.title).includes(folded)) || t.tags.some((x) => x.includes(q)) || t.genres.some((g) => g.toLowerCase().includes(q)) || t.notes.toLowerCase().includes(q)),
   )
   const cmp: Record<SortKey, (a: Title, b: Title) => number> = {

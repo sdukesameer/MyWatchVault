@@ -11,7 +11,7 @@ import { useUnlock } from '@/components/Unlock'
 import { Empty, EpisodeStrip, Segmented, StatusBadge, StatusMenu, Stars } from '@/components/ui'
 import { STATUS_LABEL, STATUS_TONE, KIND_LABEL, plural } from '@/lib/format'
 import { useBulk, useTitles } from '@/lib/queries'
-import { filterLibrary, genresOf, kindMatches, type KindFilter, type LibraryFilter, type SortKey } from '@/lib/select'
+import { closestInLibrary, filterLibrary, genresOf, kindMatches, type KindFilter, type LibraryFilter, type SortKey } from '@/lib/select'
 import { cn } from '@/lib/cn'
 
 const SORTS: { value: SortKey; label: string }[] = [
@@ -68,7 +68,11 @@ export default function Library() {
 
   useEffect(() => { localStorage.setItem('wv2_view', view) }, [view])
 
-  const visible = useMemo(() => filterLibrary(titles, filter), [titles, filter.q, filter.kind, filter.status, filter.genre, filter.minRating, filter.sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { visible, guessed } = useMemo(() => {
+    const exact = filterLibrary(titles, filter)
+    // Probably a typo: the closest names instead of an empty screen.
+    return exact.length || !filter.q ? { visible: exact, guessed: false } : { visible: closestInLibrary(titles, filter), guessed: true }
+  }, [titles, filter.q, filter.kind, filter.status, filter.genre, filter.minRating, filter.sort]) // eslint-disable-line react-hooks/exhaustive-deps
   const kindScoped = useMemo(() => titles.filter((t) => kindMatches(t.kind, filter.kind)), [titles, filter.kind])
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: kindScoped.length, new: 0 }
@@ -207,6 +211,14 @@ export default function Library() {
         )}
       </div>
 
+      {guessed && visible.length > 0 && (
+        <p className="mt-6 text-sm text-ink-3" role="status">
+          Nothing matches “{filter.q.trim()}”. Showing the closest names.{' '}
+          <button className="py-1 font-medium text-accent-ink" onClick={() => openSearch(filter.q)}>
+            Search the catalogue
+          </button>
+        </p>
+      )}
       {!visible.length ? (
         titles.length ? (
           <Empty icon={<Search className="size-7" />} title="Nothing matches">

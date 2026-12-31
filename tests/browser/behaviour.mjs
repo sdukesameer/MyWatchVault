@@ -184,6 +184,23 @@ export async function behaviour(browser) {
       await p.keyboard.press('Escape')
       ok('Escape closes it', await until(async () => (await dialog.count()) === 0))
     },
+    'a better catalogue match': async () => {
+      const p = await open(browser)
+      await p.route('**/api/catalog/search*', (route) =>
+        route.fulfill({ json: [{ title: 'One Piste', kind: 'movie', year: 2020, genres: [], overview: '', poster: null, backdrop: null, score: 7, tmdbId: 9, tmdbType: 'movie', tvmazeId: null, anilistId: null, malId: null, source: 'tmdb' }] }),
+      )
+      await library(p)
+      await p.keyboard.press('Control+k')
+      await p.keyboard.type('one piste')
+      const dialog = p.getByRole('dialog', { name: 'Search' })
+      await dialog.getByText('Closest in your vault').waitFor()
+      await dialog.getByText('One Piste', { exact: true }).first().waitFor()
+      await wait(400)
+      const order = await dialog.locator('[data-row]').evaluateAll((rows) => rows.map((r) => `${r.dataset.row} ${r.textContent}`))
+      ok('a right name in the catalogue comes before a guess from the vault', order[0].startsWith('0 ') && order[0].includes('One Piste') && order[1].includes('One Piece'), order[0])
+      await p.keyboard.press('Enter')
+      ok('and Enter opens it', await until(() => p.url().includes('/preview?') && p.url().includes('Piste')))
+    },
     'long season': async () => {
       const p = await open(browser)
       await p.goto(`${APP}/title/w-op`)

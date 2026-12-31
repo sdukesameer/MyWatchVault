@@ -12,7 +12,7 @@ import type { Config } from '@netlify/functions'
 import type { Candidate, Kind } from '../../shared/types.ts'
 import { posInt, toKind, toYear } from '../../shared/normalize.ts'
 import { isEditor, requireEditor, requireReader } from '../lib/auth.ts'
-import { details, identify, search, similar, trending, type Ref } from '../lib/catalog.ts'
+import { details, identify, searchLoosely, similar, trending, type Ref } from '../lib/catalog.ts'
 import { HttpError, clientIp, handler, json, mapLimit, methodNotAllowed, pathAfter, readJson } from '../lib/http.ts'
 import { enforce } from '../lib/rateLimit.ts'
 
@@ -66,7 +66,8 @@ export default handler(async (req) => {
     const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120)
     if (q.length < 2) return json([])
     try {
-      return cacheable(await search(q), 600)
+      const { results, complete } = await searchLoosely(q)
+      return complete ? cacheable(results, 600) : json(results)
     } catch {
       throw new HttpError(502, 'catalogue_unreachable', 'The catalogues are unreachable right now — try again in a moment.')
     }

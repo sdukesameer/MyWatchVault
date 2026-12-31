@@ -13,7 +13,7 @@ Picking up development, by hand or with an AI assistant? Start with [HANDOFF.md]
 - **Library** — search, filter by type, status, genre, rating and tags, sort, grid or list view, and bulk edit.
 - **Discover** — AI picks built from your star ratings, plus trending and "similar to" rails.
 - **Stats** — time watched (from real runtimes), episodes, completions per month, status and type breakdowns.
-- **Add anything** — `Ctrl K` or `/` searches your vault and the catalogue together. You can also paste a list or load a CSV from MyAnimeList, Letterboxd, IMDb or Trakt; each row is matched to the catalogue and shown for review before saving.
+- **Add anything** — `Ctrl K` or `/` searches your vault and the catalogue together, and forgives typos. You can also paste a list or load a CSV from MyAnimeList, Letterboxd, IMDb or Trakt; each row is matched to the catalogue and shown for review before saving.
 - **Backup** — export or import JSON, and export CSV. A v1 backup imports as-is.
 - **Notifications** — an alert when an episode you follow airs (or 15 min / 1 h before), and an optional daily summary at a time you pick. On iPhone, add the app to the Home Screen first (iOS 16.4+), then turn them on in **Settings → Notifications**.
 - **Light, dark or system theme**, keyboard friendly, and works offline once loaded.
@@ -29,7 +29,7 @@ v1 never stored posters. The browser re-guessed them by title on every visit aga
 | Client | Vite, React 19, TypeScript, Tailwind 4, TanStack Query, React Router, PWA service worker |
 | API | Netlify Functions (TypeScript) under `/api/*`, plus an hourly scheduled sync |
 | Data | Turso (libSQL): one row per title, plus `meta` and `rate_limits` tables |
-| Catalogue | TMDB (key), AniList and TVmaze (keyless); responses memoised in the function |
+| Catalogue | TMDB (key), AniList and TVmaze (keyless), Wikipedia for misspelled searches; responses memoised in the function |
 | AI | Gemini, Groq, OpenRouter or Cohere, whichever keys are set, tried in order |
 
 ```

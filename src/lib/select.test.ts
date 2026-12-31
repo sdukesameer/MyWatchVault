@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Title } from '@shared/types'
 import { toTitle } from '@shared/normalize'
-import { computeStats, filterLibrary, type LibraryFilter } from './select'
+import { closestInLibrary, computeStats, filterLibrary, type LibraryFilter } from './select'
 
 const NOW = '2026-12-18T10:00:00.000Z'
 const title = (over: Partial<Title>) => toTitle({ title: 'X', kind: 'movie', status: 'completed', ...over }, NOW)!
@@ -23,6 +23,15 @@ describe('library search', () => {
     expect(found('the r')).toEqual([])
     expect(found('&')).toEqual([])
     expect(found('spider man')).toEqual(['Spider-Man'])
+  })
+})
+
+describe('a misspelled library search', () => {
+  it('offers the closest names, within the other filters', () => {
+    const vault = [title({ title: 'Inception' }), title({ title: 'Inception: The Series', kind: 'series' }), title({ title: 'Dark' })]
+    expect(filterLibrary(vault, search('incepton'))).toEqual([])
+    expect(closestInLibrary(vault, search('incepton')).map((t) => t.title)).toEqual(['Inception', 'Inception: The Series'])
+    expect(closestInLibrary(vault, { ...search('incepton'), kind: 'series' }).map((t) => t.title)).toEqual(['Inception: The Series'])
   })
 })
 

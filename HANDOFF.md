@@ -11,7 +11,7 @@ This repository is public. Never put secrets, private details or notes about sec
 | **Live** | https://mywatchvault.netlify.app, app code as on `main`. Every push to `main` deploys it |
 | **Code** | `sdukesameer/MyWatchVault`, branch `main`. No open work on other branches |
 | **Data** | Turso, reached only by the Netlify Functions. About 440 titles |
-| **Checks** | Lint and types clean, 87 tests pass, no known vulnerabilities in the packages the app ships |
+| **Checks** | Lint and types clean, 120 tests pass, no known vulnerabilities in the packages the app ships |
 
 **Not checked yet**
 
@@ -61,6 +61,7 @@ npm run dev      # http://localhost:5173, app and API together
 - One row per title, with the whole title as JSON in `data`. A new field needs no migration, but add it to `toTitle` in `shared/normalize.ts`, or it is dropped.
 - **`sameWork` in `shared/progress.ts` is the only rule for "already in the vault".** The cards, adding, re-matching and backup merging all use it, partly through `workIndex`. A second rule makes the Add button offer what the server refuses. Catalogue ids decide first; then name, film or series, and years at most one apart.
 - Tags drop spaces ("must watch" is stored as `mustwatch`). Changing that would split tags already in use.
+- Search forgives typos (`shared/fuzzy.ts`). The vault and the library show the closest names only when nothing matches exactly. For the catalogue, `searchLoosely` asks Wikipedia's search for the likely name when nothing solid is found, because TMDB and AniList need the right letters. Imports and syncs use the strict `search`: a guess there would link the wrong title.
 - Artwork is found once on the server, by exact id, and stored.
 
 ### Editing and loading (`src/lib/queries.ts`)

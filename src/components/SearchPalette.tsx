@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, KeyRound, Loader2, Plus, Search, Star, WifiOff } from 'lucide-react'
 import type { Candidate, Kind } from '@shared/types'
 import { KINDS } from '@shared/types'
+import { closeness, closest } from '@shared/fuzzy'
 import { titleKey } from '@shared/progress'
 import { api, ApiError } from '@/lib/api'
 import { KIND_LABEL } from '@/lib/format'
@@ -63,10 +64,11 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
   const listRef = useRef<HTMLDivElement>(null)
 
   const query = q.trim()
-  const mine = useMemo(() => {
-    if (query.length < 1) return []
+  const { mine, guessed } = useMemo(() => {
+    if (query.length < 1) return { mine: [], guessed: false }
     const k = titleKey(query)
-    return titles.filter((t) => titleKey(t.title).includes(k)).slice(0, 5)
+    const exact = titles.filter((t) => titleKey(t.title).includes(k))
+    return { mine: (exact.length ? exact : closest(query, titles)).slice(0, 5), guessed: !exact.length }
   }, [query, titles])
 
   const results = (query.length >= 2 && answer?.results) || []
@@ -92,14 +94,19 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
   }, [query, editor])
 
   const fresh = results.filter((c) => !owned(c))
+  // Enter opens the first row, so a guess from the vault goes below a catalogue title that fits better.
+  const vaultLast = guessed && mine.length > 0 && fresh.length > 0 && closeness(query, fresh[0].title) > closeness(query, mine[0].title)
+  const ownedRows = mine.map((t) => ({ type: 'owned' as const, id: t.id }))
+  const freshRows = fresh.map((c) => ({ type: 'candidate' as const, c }))
   const rows: Row[] = [
-    ...mine.map((t) => ({ type: 'owned' as const, id: t.id })),
-    ...fresh.map((c) => ({ type: 'candidate' as const, c })),
+    ...(vaultLast ? [...freshRows, ...ownedRows] : [...ownedRows, ...freshRows]),
     ...(query.length >= 2 && editor && state === 'idle' ? [{ type: 'manual' as const }] : []),
   ]
 
-  const activate = (row: Row | undefined) => {
+  const activate = (row: Row | undefined, byKey = false) => {
     if (!row) return
+    // The catalogue may still have the very name that was typed.
+    if (byKey && guessed && row.type === 'owned' && state === 'loading') return
     if (row.type === 'owned') navigate(`/title/${row.id}`)
     else if (row.type === 'candidate') navigate(previewPath(row.c))
     else {
@@ -113,7 +120,31 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
     listRef.current?.querySelector(`[data-row="${cursor}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [cursor])
 
-  let i = -1
+  const vault = (
+    <>
+      {mine.length > 0 && <div className="px-3 pt-2 pb-1 text-[11px] font-medium text-ink-3">{guessed ? 'Closest in your vault' : 'In your vault'}</div>}
+        {mine.map((t, n) => {
+          const idx = (vaultLast ? fresh.length : 0) + n
+          return (
+            <button
+              key={t.id}
+              data-row={idx}
+              onMouseEnter={() => setCursor(idx)}
+              onClick={() => activate(rows[idx])}
+              className={cn('flex w-full items-center gap-3 rounded-xl p-2 text-left', cursor === idx && 'bg-selected')}
+            >
+              <Poster src={t.poster} title={t.title} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{t.title}</div>
+                <div className="truncate text-xs text-ink-3">{titleSubline(t)}</div>
+              </div>
+              <StatusBadge status={t.status} />
+            </button>
+          )
+        })}
+    </>
+  )
+
   return (
     <div className="flex max-h-[85dvh] flex-col">
       <div className="flex items-center gap-3 border-b border-line px-5 py-4">
@@ -134,7 +165,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
             } else if (e.key === 'ArrowUp') {
               e.preventDefault()
               setCursor((c) => Math.max(0, c - 1))
-            } else if (e.key === 'Enter') activate(rows[cursor])
+            } else if (e.key === 'Enter') activate(rows[cursor], true)
           }}
           placeholder="Search movies, series, anime…"
           className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-3"
@@ -156,27 +187,7 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
           </div>
         )}
 
-        {mine.length > 0 && <div className="px-3 pt-2 pb-1 text-[11px] font-medium text-ink-3">In your vault</div>}
-        {mine.map((t) => {
-          i++
-          const idx = i
-          return (
-            <button
-              key={t.id}
-              data-row={idx}
-              onMouseEnter={() => setCursor(idx)}
-              onClick={() => activate(rows[idx])}
-              className={cn('flex w-full items-center gap-3 rounded-xl p-2 text-left', cursor === idx && 'bg-selected')}
-            >
-              <Poster src={t.poster} title={t.title} size="w185" className="w-10 shrink-0" rounded="rounded-lg" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{t.title}</div>
-                <div className="truncate text-xs text-ink-3">{titleSubline(t)}</div>
-              </div>
-              <StatusBadge status={t.status} />
-            </button>
-          )
-        })}
+        {!vaultLast && vault}
 
         {state === 'locked' && (
           <button onClick={() => (close(), openUnlock())} className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl border border-dashed border-line-strong p-4 text-left text-sm text-ink-2 hover:bg-hover">
@@ -203,9 +214,8 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
         )}
 
         {fresh.length > 0 && <div className="px-3 pt-3 pb-1 text-[11px] font-medium text-ink-3">Add to your vault</div>}
-        {fresh.map((c) => {
-          i++
-          const idx = i
+        {fresh.map((c, n) => {
+          const idx = (vaultLast ? 0 : mine.length) + n
           return (
             <div
               key={`${c.source}-${c.tmdbType}-${c.tmdbId}-${c.anilistId}-${c.tvmazeId}`}
@@ -247,10 +257,11 @@ function Palette({ initial, close }: { initial: string; close: () => void }) {
           )
         })}
 
+        {vaultLast && vault}
+
         {rows.some((r) => r.type === 'manual') &&
           (() => {
-            i++
-            const idx = i
+            const idx = rows.length - 1
             return (
               <div data-row={idx} onMouseEnter={() => setCursor(idx)} className={cn('mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line p-3', cursor === idx && 'bg-selected')}>
                 <span className="min-w-0 flex-1 truncate text-sm text-ink-2">
